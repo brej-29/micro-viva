@@ -16,6 +16,8 @@ from .models import (
     AnswerRequest,
     AnswerResponse,
     Artifact,
+    ExtractRequest,
+    ExtractResponse,
     StartRequest,
     StartResponse,
     VivaResult,
@@ -90,6 +92,28 @@ def health() -> dict[str, object]:
 @app.get("/api/artifacts", response_model=list[Artifact])
 def artifacts() -> list[Artifact]:
     return store.list_artifacts(engine.conn)
+
+
+@app.post("/api/artifacts/extract", response_model=ExtractResponse)
+def extract(req: ExtractRequest) -> ExtractResponse:
+    """Turn a pasted CV or project write-up into candidate projects to be examined.
+
+    Intake, not verification: the results are drafts the user confirms and edits. Nothing here
+    decides anything about anybody.
+    """
+    from .llm.roles import extract_projects
+
+    projects, degraded = extract_projects(engine.client, req.text)
+    if degraded:
+        note = "The extractor was unavailable, so nothing could be read out of that text."
+    elif not projects:
+        note = (
+            "No projects with enough implementation detail to examine. A viva needs decisions and "
+            "a stack, not a list of job titles — try describing one project directly instead."
+        )
+    else:
+        note = ""
+    return ExtractResponse(projects=projects, degraded=degraded, note=note)
 
 
 @app.post("/api/viva/start", response_model=StartResponse)

@@ -309,3 +309,32 @@ class AnswerResponse(BaseModel):
     question: Question | None = None
     progress: Progress | None = None
     result: VivaResult | None = None
+
+
+# --------------------------------------------------------------------------------------
+# Intake — turning a CV or a form into something examinable
+# --------------------------------------------------------------------------------------
+
+
+class ExtractedProject(BaseModel):
+    """A project the extractor found in a document, before the user confirms it.
+
+    Deliberately separate from `Artifact`: this is a *draft*. It carries a confidence, it has no
+    id yet, and the user is expected to edit it before anything is verified against it. Promoting
+    it straight to an Artifact would mean conducting a viva against text a model wrote.
+    """
+
+    title: str = Field(min_length=2)
+    description: str = ""
+    skills: list[str] = Field(default_factory=list)
+    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+
+
+class ExtractRequest(BaseModel):
+    text: str = Field(min_length=40, max_length=40_000)
+
+
+class ExtractResponse(BaseModel):
+    projects: list[ExtractedProject] = Field(default_factory=list)
+    degraded: bool = False
+    note: str = ""

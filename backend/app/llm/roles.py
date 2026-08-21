@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from .. import policy, prompts, settings
 from ..models import (
     AnswerEvaluation,
+    ExtractedProject,
     Area,
     Artifact,
     Question,
@@ -85,6 +86,38 @@ class _RawEvaluation(BaseModel):
 class _RawReport(BaseModel):
     explanation: str = ""
     areas_needing_evidence: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------- extractor
+
+
+class _RawProjects(BaseModel):
+    projects: list[ExtractedProject] = Field(default_factory=list)
+
+
+def extract_projects(
+    client: LLMClient, text: str, log: CallLog | None = None
+) -> tuple[list[ExtractedProject], bool]:
+    """Pull candidate projects out of a CV or portfolio text.
+
+    Returns (projects, degraded). Unlike the other roles there is no useful fallback: guessing at
+    what someone's CV contains would seed a viva with invented projects, and the whole system is
+    built on not doing that. So a failure returns nothing and the UI offers the manual form —
+    which is the honest degradation for an intake step.
+    """
+    try:
+        raw = call_structured(
+            client, role="extractor", prompt=prompts.extractor(text),
+            schema=_RawProjects, log=log,
+        )
+    except (LLMTimeout, LLMUnavailable, LLMInvalidOutput) as exc:
+        log_.warning(DEGRADE_MSG, "extractor", exc)
+        return [], True
+
+    # Drop anything with nothing to examine. A viva against a one-line project is the case the
+    # engine already refuses at /start; catching it here saves the user a dead end.
+    keep = [p for p in raw.projects if len(p.description.split()) >= 12]
+    return keep[:6], False
 
 
 # ---------------------------------------------------------------------------- analyzer

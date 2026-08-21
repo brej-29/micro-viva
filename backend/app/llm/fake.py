@@ -26,6 +26,11 @@ _VOCAB = [
     "mongodb", "redis", "kafka", "rabbitmq", "docker", "kubernetes", "react", "vue", "angular",
     "typescript", "javascript", "jwt", "oauth", "celery", "nginx", "graphql", "rest", "s3",
     "aws", "gcp", "azure", "pytest", "sqlalchemy", "pydantic", "websocket", "grpc", "elasticsearch",
+    # The JVM and a few other common stacks. Absent at first, which meant the double judged a
+    # perfectly rich Spring Boot artifact too thin to examine — a limitation of the stand-in,
+    # not of the engine.
+    "java", "spring", "spring boot", "junit", "maven", "gradle", "hibernate", "kotlin",
+    "airflow", "pandas", "numpy", "sentence-transformers", "hdbscan", "recharts", "nextjs",
 ]
 
 _WEAK_MARKERS = (
@@ -106,9 +111,11 @@ class FakeLLM:
         ents = _entities(prompt)
         # Map detected entities onto coarse areas, mirroring what a real analyzer would return.
         buckets = {
-            "API Architecture": {"fastapi", "flask", "django", "rest", "graphql", "grpc"},
+            "API Architecture": {"fastapi", "flask", "django", "rest", "graphql", "grpc",
+                                "spring", "spring boot", "java"},
             "Authentication": {"jwt", "oauth"},
-            "Database": {"postgresql", "postgres", "mysql", "sqlite", "mongodb", "sqlalchemy"},
+            "Database": {"postgresql", "postgres", "mysql", "sqlite", "mongodb", "sqlalchemy",
+                         "hibernate"},
             "Frontend": {"react", "vue", "angular", "typescript", "javascript"},
             "Deployment": {"docker", "kubernetes", "nginx", "aws", "gcp", "azure", "s3"},
             "Caching & Messaging": {"redis", "kafka", "rabbitmq", "celery"},

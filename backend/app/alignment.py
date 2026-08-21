@@ -109,6 +109,12 @@ _GENERIC_TERMS = {
     "on delete restrict", "on delete cascade", "gateway", "protocol", "endpoint url",
     "http", "https", "status code", "response code", "header", "headers", "payload", "body",
     "get", "post", "put", "patch", "delete", "url", "uri", "json", "xml", "csv",
+    # SQL and ops verbs. Uppercase by convention, which defeats the proper-noun shape test —
+    # "EXPLAIN" was reported as an unsupported claim against a project that uses a database.
+    "explain", "explain analyze", "select", "insert", "update", "join", "inner join",
+    "left join", "group by", "order by", "where", "having", "limit", "offset", "vacuum",
+    "sequential scan", "index scan", "index range scan", "query plan", "execution plan",
+    "primary", "replica", "shard", "partition", "rollback", "commit", "deadlock",
     # Provenance and process vocabulary — describes how the work was done, not what it uses.
     "ai", "ai-generated", "ai generated", "ai-assisted", "ai assisted", "llm", "chatgpt prompt",
     "code review", "refactor", "refactoring", "unit test", "integration test", "ci", "cd",

@@ -10,11 +10,12 @@
 import { useEffect, useReducer } from "react";
 import {
   api, DEMO_ANSWERS,
-  type AnswerResponse, type Artifact, type EvaluationSummary, type Health,
+  type AnswerResponse, type Artifact, type DraftArtifact, type EvaluationSummary, type Health,
   type Question, type QuestionSpec, type TopicMap, type VivaResult,
 } from "./api";
 import { Home } from "./Home";
 import { ResultReport } from "./ResultReport";
+import { ANSWER_STAGES } from "./Progress";
 import { VivaSession } from "./VivaSession";
 
 type Phase = "picking" | "viva" | "done";
@@ -32,6 +33,9 @@ interface State {
   progress: { index: number; max: number } | null;
   result: VivaResult | null;
   busy: boolean;
+  /** The answer currently being graded. Shown immediately so the click has a visible effect
+   *  instead of a spinner appearing over an unchanged screen for ten seconds. */
+  pendingAnswer: string | null;
   error: string | null;
 }
 
@@ -39,17 +43,19 @@ type Action =
   | { type: "health"; health: Health }
   | { type: "artifacts"; artifacts: Artifact[] }
   | { type: "busy" }
+  | { type: "idle" }
   | { type: "error"; message: string }
   | { type: "started"; artifact: Artifact; topicMap: TopicMap; sessionId: string;
       spec: QuestionSpec | null; question: Question | null;
       progress: State["progress"]; result: VivaResult | null }
+  | { type: "submitting"; answer: string }
   | { type: "answered"; response: AnswerResponse }
   | { type: "reset" };
 
 const initial: State = {
   phase: "picking", health: null, artifacts: [], artifact: null, topicMap: null, sessionId: null,
   question: null, spec: null, lastEvaluation: null, progress: null, result: null,
-  busy: false, error: null,
+  busy: false, pendingAnswer: null, error: null,
 };
 
 /** The viva is a state machine on the backend; mirroring that here keeps the two in step. */
@@ -61,8 +67,10 @@ function reducer(state: State, action: Action): State {
       return { ...state, artifacts: action.artifacts };
     case "busy":
       return { ...state, busy: true, error: null };
+    case "idle":
+      return { ...state, busy: false };
     case "error":
-      return { ...state, busy: false, error: action.message };
+      return { ...state, busy: false, pendingAnswer: null, error: action.message };
     case "started":
       return {
         ...state, busy: false, error: null,
@@ -71,9 +79,11 @@ function reducer(state: State, action: Action): State {
         spec: action.spec, lastEvaluation: null,
         phase: action.question ? "viva" : "done",
       };
+    case "submitting":
+      return { ...state, busy: true, error: null, pendingAnswer: action.answer };
     case "answered":
       return {
-        ...state, busy: false, error: null,
+        ...state, busy: false, error: null, pendingAnswer: null,
         lastEvaluation: action.response.evaluation,
         question: action.response.question,
         spec: action.response.spec,
@@ -97,10 +107,11 @@ export default function App() {
     api.health().then((health) => dispatch({ type: "health", health })).catch(() => {});
   }, []);
 
-  async function start(artifact: Artifact) {
+  async function start(target: Artifact | DraftArtifact) {
     dispatch({ type: "busy" });
     try {
-      const r = await api.start(artifact.id);
+      // A seeded artifact goes by id; a draft from the CV parser or the form goes inline.
+      const r = await api.start("files" in target ? target.id : (target as DraftArtifact));
       dispatch({
         type: "started", artifact: r.artifact, topicMap: r.topic_map, sessionId: r.session_id,
         spec: r.spec, question: r.question, progress: r.progress, result: r.result,
@@ -112,7 +123,7 @@ export default function App() {
 
   async function answer(text: string) {
     if (!state.sessionId) return;
-    dispatch({ type: "busy" });
+    dispatch({ type: "submitting", answer: text });
     try {
       dispatch({ type: "answered", response: await api.answer(state.sessionId, text) });
     } catch (e) {
@@ -191,7 +202,13 @@ export default function App() {
         )}
 
         {state.phase === "picking" && (
-          <Home artifacts={state.artifacts} busy={state.busy} onStart={start} />
+          <Home
+            artifacts={state.artifacts}
+            busy={state.busy}
+            setBusy={(b) => dispatch({ type: b ? "busy" : "idle" })}
+            onStartArtifact={start}
+            onStartDraft={start}
+          />
         )}
 
         {state.phase === "viva" && state.artifact && state.question && (
@@ -203,6 +220,8 @@ export default function App() {
             evaluation={state.lastEvaluation}
             progress={state.progress}
             busy={state.busy}
+            pendingAnswer={state.pendingAnswer}
+            answerStages={ANSWER_STAGES}
             demoAnswers={DEMO_ANSWERS}
             onAnswer={answer}
           />

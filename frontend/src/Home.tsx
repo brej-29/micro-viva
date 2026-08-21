@@ -1,19 +1,7 @@
-import type { Artifact } from "./api";
-import { ARTIFACT_NOTES, FALLBACK_NOTE, HOW_IT_WORKS } from "./copy";
-import { ArrowRight, Layers, Target, Warning } from "./icons";
-
-const AI_LABEL: Record<string, string> = {
-  ai_assisted: "AI-assisted",
-  ai_generated: "AI-generated",
-  ai_dependent: "AI-dependent",
-  not_specified: "",
-};
-
-const TONE_RING: Record<string, string> = {
-  accent: "text-[var(--color-accent)] border-[var(--color-accent-dim)]",
-  warn: "text-[var(--color-warn)] border-[color-mix(in_srgb,var(--color-warn)_35%,transparent)]",
-  neutral: "text-[var(--color-fg-faint)] border-[var(--color-hairline-strong)]",
-};
+import type { Artifact, DraftArtifact } from "./api";
+import { HOW_IT_WORKS } from "./copy";
+import { Intake } from "./Intake";
+import { StagedProgress, START_STAGES } from "./Progress";
 
 /** The loop, drawn. It is the whole product in six words, and a diagram lands faster than a
  *  paragraph — especially for the part people do not expect (the branch back). */
@@ -117,94 +105,18 @@ function LoopDiagram() {
   );
 }
 
-function ArtifactCard({
-  artifact,
-  busy,
-  onStart,
-}: {
-  artifact: Artifact;
-  busy: boolean;
-  onStart: (a: Artifact) => void;
-}) {
-  const note = ARTIFACT_NOTES[artifact.id] ?? FALLBACK_NOTE;
-  const ai = AI_LABEL[artifact.ai_usage_mode];
-
-  return (
-    <article className="group relative border-t border-[var(--color-hairline)] pt-6">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="display text-[26px] text-[var(--color-fg)]">{artifact.title}</h3>
-        <span
-          className={`mono rounded-sm border px-1.5 py-0.5 text-[10px] tracking-wider uppercase ${
-            TONE_RING[note.tone]
-          }`}
-        >
-          {note.tag}
-        </span>
-        {ai && (
-          <span className="mono text-[10px] tracking-wider text-[var(--color-fg-faint)] uppercase">
-            · {ai}
-          </span>
-        )}
-      </div>
-
-      <p className="mt-2 max-w-[62ch] text-[15px] text-[var(--color-fg-muted)]">{note.gist}</p>
-
-      <dl className="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-        <div>
-          <dt className="eyebrow flex items-center gap-1.5">
-            <Target size={12} /> Why it is here
-          </dt>
-          <dd className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--color-fg-muted)]">
-            {note.purpose}
-          </dd>
-        </div>
-        <div>
-          <dt className="eyebrow flex items-center gap-1.5">
-            <Layers size={12} /> What to watch
-          </dt>
-          <dd className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--color-fg-muted)]">
-            {note.watchFor}
-          </dd>
-        </div>
-      </dl>
-
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-        <ul className="flex flex-wrap gap-1.5">
-          {artifact.skills.map((s) => (
-            <li
-              key={s}
-              className="mono rounded-sm bg-[var(--color-raised)] px-2 py-0.5 text-[11px] text-[var(--color-fg-muted)]"
-            >
-              {s}
-            </li>
-          ))}
-        </ul>
-
-        <button
-          onClick={() => onStart(artifact)}
-          disabled={busy}
-          className="mono inline-flex min-h-11 shrink-0 items-center gap-2 rounded-sm border border-[var(--color-hairline-strong)]
-                     px-4 text-[12px] tracking-wide text-[var(--color-fg)] uppercase
-                     transition-colors duration-200 hover:border-[var(--color-accent-dim)]
-                     hover:bg-[var(--color-raised)] hover:text-[var(--color-accent)]
-                     disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Start viva
-          <ArrowRight size={14} />
-        </button>
-      </div>
-    </article>
-  );
-}
-
 export function Home({
   artifacts,
   busy,
-  onStart,
+  setBusy,
+  onStartArtifact,
+  onStartDraft,
 }: {
   artifacts: Artifact[];
   busy: boolean;
-  onStart: (a: Artifact) => void;
+  setBusy: (b: boolean) => void;
+  onStartArtifact: (a: Artifact) => void;
+  onStartDraft: (d: DraftArtifact) => void;
 }) {
   return (
     <div className="rise">
@@ -266,46 +178,22 @@ export function Home({
         </div>
       </section>
 
-      {/* ── Artifacts ────────────────────────────────────────────────────── */}
-      <section className="pb-16">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="display text-[clamp(1.6rem,3vw,2.1rem)] text-[var(--color-fg)]">
-              Pick something to be examined on
-            </h2>
-            <p className="mt-2 max-w-[64ch] text-[14.5px] text-[var(--color-fg-muted)]">
-              Four projects, chosen to cover the interesting cases rather than to flatter the
-              engine. You do not need to know them — each screen has demo answers you can fire to
-              watch the questions adapt.
-            </p>
+      <Intake
+        artifacts={artifacts}
+        busy={busy}
+        setBusy={setBusy}
+        onStartArtifact={onStartArtifact}
+        onStartDraft={onStartDraft}
+      />
+
+      {busy && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-hairline)] bg-[var(--color-surface)]">
+          <div className="mx-auto max-w-5xl px-6 py-4">
+            <StagedProgress stages={START_STAGES} />
           </div>
         </div>
+      )}
 
-        <div className="mt-10 space-y-10">
-          {artifacts.map((a) => (
-            <ArtifactCard key={a.id} artifact={a} busy={busy} onStart={onStart} />
-          ))}
-        </div>
-
-        {artifacts.length === 0 && !busy && (
-          <div className="mt-10 flex items-start gap-3 border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
-            <Warning className="mt-0.5 shrink-0 text-[var(--color-warn)]" />
-            <div>
-              <p className="text-[14px] text-[var(--color-fg)]">No artifacts loaded.</p>
-              <p className="mono mt-1 text-[12px] text-[var(--color-fg-muted)]">
-                Is the API running on :8000? Try{" "}
-                <span className="text-[var(--color-fg)]">curl localhost:8000/api/health</span>
-              </p>
-            </div>
-          </div>
-        )}
-
-        {busy && (
-          <p className="mono mt-10 text-[12px] tracking-wide text-[var(--color-accent)] uppercase">
-            <span className="pulse-soft">Reading the artifact…</span>
-          </p>
-        )}
-      </section>
     </div>
   );
 }

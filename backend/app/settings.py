@@ -54,6 +54,8 @@ MODEL_STRONG = os.getenv("MODEL_STRONG", "").strip() or _strong_default
 # Wording a question is a cheap language task; judging an answer is the one that needs the
 # stronger model. Cross-provider routing is a config change from here — see README.
 ROLE_MODELS = {
+    # Extraction is a long-context reading task, not a judgement call: the fast tier is fine.
+    "extractor": MODEL_FAST,
     "analyzer": MODEL_FAST,
     "question_generator": MODEL_FAST,
     "answer_evaluator": MODEL_STRONG,

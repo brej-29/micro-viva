@@ -299,3 +299,78 @@ class TestGuaranteesHoldOnDegradedPaths:
             "up front and HDBSCAN can leave outliers unassigned.",
         )
         assert "HDBSCAN" not in (resp.evaluation.flags if resp.evaluation else [])
+
+
+class TestIntake:
+    """Getting an artifact from a real candidate, rather than from a seeded demo list.
+
+    The four sample artifacts were the only way in, which is fine for a demo and wrong for a
+    product: in a hiring flow the artifact comes from the person being examined.
+    """
+
+    def test_extraction_finds_projects_and_skips_the_rest(self, engine):
+        """A CV is mostly not projects. Job titles, skill lists and education have nothing to
+        ask about, and extracting them would seed a viva with no substance."""
+        import json
+
+        from backend.app.llm.fake import FakeLLM
+        from backend.app.llm.roles import extract_projects
+
+        fake = FakeLLM().script("extractor", json.dumps({"projects": [
+            {"title": "Claims Reconciliation",
+             "description": "Spring Boot service backed by PostgreSQL that ingests settlement "
+                            "files, matches them against ledger entries and flags mismatches. "
+                            "Added a composite index when the matching query timed out.",
+             "skills": ["Java", "Spring Boot", "PostgreSQL"], "confidence": 0.9},
+            {"title": "Education", "description": "B.E. Anna University",
+             "skills": [], "confidence": 0.1},
+        ]}))
+        projects, degraded = extract_projects(fake, "a cv " * 40)
+        assert not degraded
+        assert [p.title for p in projects] == ["Claims Reconciliation"]
+
+    def test_extraction_failure_returns_nothing_rather_than_guessing(self, engine):
+        """Every other role has a fallback. This one must not: inventing projects would seed a
+        viva with work the candidate never did, which is the failure the system exists to stop."""
+        from backend.app.llm.fake import FakeLLM
+        from backend.app.llm.roles import extract_projects
+
+        projects, degraded = extract_projects(FakeLLM().time_out("extractor"), "a cv " * 40)
+        assert projects == [] and degraded is True
+
+    def test_a_submitted_project_can_be_examined(self, engine):
+        """The end of the real intake path: an artifact that was never in the seed list."""
+        from backend.app.models import Artifact
+
+        start = engine.start(Artifact(
+            id="custom_claims",
+            title="Claims Reconciliation Service",
+            description=(
+                "A Spring Boot service backed by PostgreSQL that ingests daily settlement files "
+                "from three upstream banks, matches rows against ledger entries and pushes "
+                "mismatches into an ops review queue. Added a composite index on account_id and "
+                "settled_on when the matching query began timing out, and moved the file parse "
+                "out of the request path into a scheduled batch job. JUnit covers the rules."
+            ),
+            skills=["Java", "Spring Boot", "PostgreSQL", "JUnit"],
+        ))
+        assert start.status is SessionStatus.ACTIVE
+        assert start.question is not None
+        assert start.spec is not None, "the opening decision must be explainable too"
+
+
+class TestSqlKeywordsAreNotTechnologies:
+    """Uppercase SQL is conventional, which defeats a proper-noun shape test. Found live:
+    `EXPLAIN` was reported as an unsupported claim against a project that uses a database."""
+
+    def test_sql_verbs_are_never_flagged(self):
+        from backend.app.alignment import looks_like_named_technology
+
+        for term in ["EXPLAIN", "EXPLAIN ANALYZE", "SELECT", "GROUP BY", "COMMIT", "index scan"]:
+            assert not looks_like_named_technology(term), term
+
+    def test_real_technologies_still_are(self):
+        from backend.app.alignment import looks_like_named_technology
+
+        for term in ["PostgreSQL", "Kafka", "JUnit", "Spring Boot", "Redis"]:
+            assert looks_like_named_technology(term), term

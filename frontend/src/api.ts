@@ -90,6 +90,30 @@ export interface VivaResult {
 
 export interface Progress { index: number; max: number }
 
+/** A project the extractor found in a document — a draft, not an artifact. It carries a
+ *  confidence and the user is expected to edit it before anything is verified against it. */
+export interface ExtractedProject {
+  title: string;
+  description: string;
+  skills: string[];
+  confidence: number;
+}
+
+export interface ExtractResponse {
+  projects: ExtractedProject[];
+  degraded: boolean;
+  note: string;
+}
+
+/** What the intake form produces. `id` is generated client-side; the backend accepts it inline. */
+export interface DraftArtifact {
+  id: string;
+  title: string;
+  description: string;
+  skills: string[];
+  ai_usage_mode: Artifact["ai_usage_mode"];
+}
+
 /** Startup provider check. Surfaced in the UI so a misconfigured deployment is visible to a
  *  reviewer rather than only to whoever reads the server log. */
 export interface Health {
@@ -152,10 +176,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => request<Health>("/api/health"),
   artifacts: () => request<Artifact[]>("/api/artifacts"),
-  start: (artifact_id: string) =>
+  extract: (text: string) =>
+    request<ExtractResponse>("/api/artifacts/extract", {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    }),
+  /** Either a seeded artifact by id, or a whole artifact submitted inline. */
+  start: (target: string | DraftArtifact) =>
     request<StartResponse>("/api/viva/start", {
       method: "POST",
-      body: JSON.stringify({ artifact_id }),
+      body: JSON.stringify(
+        typeof target === "string" ? { artifact_id: target } : { artifact: target },
+      ),
     }),
   answer: (sessionId: string, answer: string) =>
     request<AnswerResponse>(`/api/viva/${sessionId}/answer`, {

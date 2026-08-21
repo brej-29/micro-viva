@@ -40,7 +40,8 @@ curl http://localhost:8000/api/health
 `"status": "ok"` means the provider answered a test call at startup. `"status": "degraded"` means
 the API is up but every LLM call will fall back to a template — `provider_detail` says why.
 
-Open <http://localhost:5173>. Pick an artifact and answer — or use the **demo answer** buttons
+Open <http://localhost:5173>. Three ways to give it something to examine — paste a CV and let it
+pull the projects out, describe a project in a form, or run one of the prepared samples. Then answer — or use the **demo answer** buttons
 (Strong / Vague / Unsupported claim / No answer) to see the engine adapt without having to invent
 technical answers first.
 
@@ -71,7 +72,7 @@ docker compose up --build
 **Tests and evaluation:**
 
 ```bash
-pytest                    # 161 tests, offline, ~18s
+pytest                    # 166 tests, offline, ~17s
 python eval/run.py        # the five evaluation scenarios
 ```
 
@@ -144,7 +145,8 @@ answer) reduces confidence rather than inventing a number.
 ## API
 
 ```http
-POST /api/viva/start              { "artifact_id": "expense_tracker" }
+POST /api/artifacts/extract       { "text": "<a CV or project write-up>" }
+POST /api/viva/start              { "artifact_id": "expense_tracker" }   // or { "artifact": {...} }
 POST /api/viva/{session_id}/answer { "answer": "..." }
 GET  /api/viva/{session_id}/result
 GET  /api/artifacts
@@ -152,6 +154,12 @@ GET  /api/artifacts
 
 `/answer` returns the evaluation of the answer just given **and** the next question in one round
 trip, so the UI can show cause and effect together.
+
+`/artifacts/extract` is the intake path: a CV goes in, candidate projects come out as **drafts**
+the user confirms and edits before anything is verified against them. It is the one role with no
+fallback — inventing projects would seed a viva with work the candidate never did, which is the
+failure the whole system exists to prevent, so a failure returns nothing and the UI offers the
+manual form instead.
 
 A thin artifact makes `/start` return `terminated_early` with `insufficient_artifact_detail` and no
 question — the engine declines rather than improvising. Full contracts in

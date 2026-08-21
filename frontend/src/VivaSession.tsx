@@ -3,6 +3,7 @@ import { demoAnswerFor } from "./api";
 import type { Artifact, EvaluationSummary, Question, QuestionSpec, TopicMap } from "./api";
 import { DIFFICULTY_COPY, MODE_COPY } from "./copy";
 import { ArrowDown, ArrowRight, ArrowUp, Flag, Minus, Warning } from "./icons";
+import { QuestionSkeleton, StagedProgress } from "./Progress";
 
 const ALIGN_TONE: Record<string, string> = {
   high: "text-[var(--color-ok)]",
@@ -131,6 +132,8 @@ export function VivaSession({
   evaluation,
   progress,
   busy,
+  pendingAnswer,
+  answerStages,
   demoAnswers,
   onAnswer,
 }: {
@@ -141,6 +144,8 @@ export function VivaSession({
   evaluation: EvaluationSummary | null;
   progress: { index: number; max: number } | null;
   busy: boolean;
+  pendingAnswer?: string | null;
+  answerStages: string[];
   demoAnswers: { label: string; hint: string; byTopic: Record<string, string>; fallback: string }[];
   onAnswer: (text: string) => void;
 }) {
@@ -160,6 +165,44 @@ export function VivaSession({
   }
 
   const tested = new Set<string>([question.topic]);
+
+  // `!= null` on purpose: it catches undefined too. A stricter `!== null` crashed here when a
+  // hot reload handed the component state from before this prop existed.
+  if (pendingAnswer != null) {
+    return (
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14">
+        <div className="min-w-0">
+          <p className="eyebrow">Question {index} · your answer</p>
+          <blockquote className="mono mt-3 border-l-2 border-[var(--color-hairline-strong)] pl-4
+                                 text-[13.5px] leading-relaxed text-[var(--color-fg-muted)]">
+            {pendingAnswer.trim() || "(no answer given)"}
+          </blockquote>
+
+          <div className="mt-8 border-l-2 border-[var(--color-accent-dim)] pl-4">
+            <StagedProgress stages={answerStages} />
+          </div>
+
+          <div className="mt-9">
+            <p className="eyebrow">Next question</p>
+            <div className="mt-3">
+              <QuestionSkeleton />
+            </div>
+          </div>
+        </div>
+
+        <aside className="space-y-7 lg:border-l lg:border-[var(--color-hairline)] lg:pl-8">
+          <section>
+            <p className="eyebrow">Under examination</p>
+            <p className="mt-2 text-[14px] font-medium text-[var(--color-fg)]">{artifact.title}</p>
+          </section>
+          <p className="text-[12.5px] leading-relaxed text-[var(--color-fg-faint)]">
+            Two model calls run per answer — one to grade it, one to write what comes next — so
+            this takes a few seconds. Your session is on the server; nothing is lost if you wait.
+          </p>
+        </aside>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14">
