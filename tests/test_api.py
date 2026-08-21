@@ -374,3 +374,56 @@ class TestSqlKeywordsAreNotTechnologies:
 
         for term in ["PostgreSQL", "Kafka", "JUnit", "Spring Boot", "Redis"]:
             assert looks_like_named_technology(term), term
+
+
+class TestDocumentIntake:
+    """Uploading a real CV. Format handling is deliberately separate from the LLM layer — which
+    container the words arrived in is a file problem, not a language one."""
+
+    def test_plain_text_passes_through(self):
+        from backend.app.documents import extract_text
+
+        assert "hello" in extract_text("cv.txt", b"hello world")
+
+    def test_an_unsupported_format_says_what_to_do(self):
+        """This runs on an intake path where the fix is almost always 'send a different file',
+        so the message has to be actionable rather than generic."""
+        from backend.app.documents import UnsupportedDocument, extract_text
+
+        with pytest.raises(UnsupportedDocument) as exc:
+            extract_text("cv.docx", b"zzz")
+        assert "paste" in str(exc.value).lower()
+
+    def test_an_oversized_file_is_refused_before_parsing(self):
+        from backend.app.documents import MAX_BYTES, UnsupportedDocument, extract_text
+
+        with pytest.raises(UnsupportedDocument):
+            extract_text("cv.pdf", b"x" * (MAX_BYTES + 1))
+
+    def test_a_pdf_with_no_text_layer_is_explained_not_crashed(self):
+        """A scanned CV is the common real failure: the pages are images, so pypdf returns
+        nothing. Silently extracting an empty string would send the extractor a blank document."""
+        from backend.app.documents import UnsupportedDocument, extract_text
+
+        # A structurally valid but text-free PDF stands in for a scan.
+        blank = b"\n".join([
+            b"%PDF-1.4",
+            b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj",
+            b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj",
+            b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj",
+            b"trailer<</Root 1 0 R>>",
+        ])
+        with pytest.raises(UnsupportedDocument) as exc:
+            extract_text("scan.pdf", blank)
+        assert "scanned" in str(exc.value).lower() or "could not be read" in str(exc.value).lower()
+
+    def test_upload_route_rejects_a_bad_file_with_422(self, engine, monkeypatch):
+        from fastapi.testclient import TestClient
+
+        from backend.app import main
+
+        monkeypatch.setattr(main, "engine", engine)
+        r = TestClient(main.app).post(
+            "/api/artifacts/upload", files={"file": ("cv.docx", b"zzz", "application/msword")}
+        )
+        assert r.status_code == 422

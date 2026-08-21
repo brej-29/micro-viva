@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import seed, settings, store
@@ -110,6 +110,35 @@ def extract(req: ExtractRequest) -> ExtractResponse:
         note = (
             "No projects with enough implementation detail to examine. A viva needs decisions and "
             "a stack, not a list of job titles — try describing one project directly instead."
+        )
+    else:
+        note = ""
+    return ExtractResponse(projects=projects, degraded=degraded, note=note)
+
+
+@app.post("/api/artifacts/upload", response_model=ExtractResponse)
+async def upload(file: UploadFile = File(...)) -> ExtractResponse:
+    """Same intake as /extract, but the text arrives inside a file.
+
+    Format handling lives in documents.py rather than here: which container the words came in is
+    a file problem, and the extractor role should never have to know about it.
+    """
+    from .documents import UnsupportedDocument, extract_text
+    from .llm.roles import extract_projects
+
+    try:
+        text = extract_text(file.filename or "", await file.read())
+    except UnsupportedDocument as exc:
+        # 422, not 500: the file is the problem and the message tells the user how to fix it.
+        raise HTTPException(422, str(exc)) from None
+
+    projects, degraded = extract_projects(engine.client, text)
+    if degraded:
+        note = "The extractor was unavailable, so nothing could be read out of that file."
+    elif not projects:
+        note = (
+            "That file parsed, but no project in it had enough implementation detail to examine. "
+            "A viva needs decisions and a stack, not a list of job titles."
         )
     else:
         note = ""

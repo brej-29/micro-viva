@@ -181,6 +181,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ text }),
     }),
+  /** Same intake, but the text is inside a file. No Content-Type header: the browser has to set
+   *  the multipart boundary itself, and setting it by hand silently breaks the upload. */
+  upload: async (file: File): Promise<ExtractResponse> => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(BASE + "/api/artifacts/upload", { method: "POST", body: form });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(typeof body.detail === "string" ? body.detail : res.statusText);
+    }
+    return res.json();
+  },
   /** Either a seeded artifact by id, or a whole artifact submitted inline. */
   start: (target: string | DraftArtifact) =>
     request<StartResponse>("/api/viva/start", {

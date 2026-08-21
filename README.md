@@ -40,8 +40,9 @@ curl http://localhost:8000/api/health
 `"status": "ok"` means the provider answered a test call at startup. `"status": "degraded"` means
 the API is up but every LLM call will fall back to a template — `provider_detail` says why.
 
-Open <http://localhost:5173>. Three ways to give it something to examine — paste a CV and let it
-pull the projects out, describe a project in a form, or run one of the prepared samples. Then answer — or use the **demo answer** buttons
+Open <http://localhost:5173>. Three ways to give it something to examine — upload or paste a CV (PDF, .txt
+or .md) and let it pull the projects out, describe a project in a form, or run one of the prepared
+samples. Then answer — or use the **demo answer** buttons
 (Strong / Vague / Unsupported claim / No answer) to see the engine adapt without having to invent
 technical answers first.
 
@@ -72,7 +73,7 @@ docker compose up --build
 **Tests and evaluation:**
 
 ```bash
-pytest                    # 166 tests, offline, ~17s
+pytest                    # 171 tests, offline, ~21s
 python eval/run.py        # the five evaluation scenarios
 ```
 
@@ -146,6 +147,7 @@ answer) reduces confidence rather than inventing a number.
 
 ```http
 POST /api/artifacts/extract       { "text": "<a CV or project write-up>" }
+POST /api/artifacts/upload        multipart: a PDF, .txt or .md CV
 POST /api/viva/start              { "artifact_id": "expense_tracker" }   // or { "artifact": {...} }
 POST /api/viva/{session_id}/answer { "answer": "..." }
 GET  /api/viva/{session_id}/result

@@ -199,8 +199,27 @@ function ResumePath({
   const [extracting, setExtracting] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  async function readFile(f: File) {
-    setText(await f.text());
+  async function handleFile(f: File) {
+    // Text files fill the box so the user can see and edit what will be read. A PDF cannot be
+    // shown that way, so it goes straight to the server, which owns the format handling.
+    if (/\.(txt|md|markdown|rst)$/i.test(f.name)) {
+      setText(await f.text());
+      return;
+    }
+    setExtracting(true);
+    setBusy(true);
+    setNote("");
+    try {
+      const r = await api.upload(f);
+      setFound(r.projects);
+      setNote(r.note);
+    } catch (e) {
+      setNote((e as Error).message);
+      setFound([]);
+    } finally {
+      setExtracting(false);
+      setBusy(false);
+    }
   }
 
   async function extract() {
@@ -269,9 +288,9 @@ function ResumePath({
         <input
           ref={file}
           type="file"
-          accept=".txt,.md,.markdown"
+          accept=".pdf,.txt,.md,.markdown"
           className="sr-only"
-          onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0])}
+          onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
         />
         <button
           onClick={() => file.current?.click()}
@@ -280,10 +299,10 @@ function ResumePath({
                      transition-colors duration-200 hover:border-[var(--color-accent-dim)]
                      hover:text-[var(--color-accent)]"
         >
-          Upload .txt / .md
+          Upload PDF / .txt / .md
         </button>
         <span className="text-[12px] text-[var(--color-fg-faint)]">
-          PDF and DOCX parsing is the production step — paste works today.
+          A scanned PDF has no text layer — OCR is the production step; paste it instead.
         </span>
       </div>
 

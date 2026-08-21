@@ -13,4 +13,9 @@ langgraph-checkpoint-sqlite==3.1.1
 # Provider SDK. Only imported when LLM_PROVIDER=gemini.
 google-genai==2.19.0
 
+# Resume intake. pypdf is pure-python (no system poppler), python-multipart is what FastAPI
+# needs to accept an upload at all.
+pypdf==6.16.1
+python-multipart==0.0.32
+
 pytest==9.1.1
