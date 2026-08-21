@@ -1,0 +1,7 @@
+.venv
+frontend
+PLANNING
+data
+__pycache__
+.pytest_cache
+*.sqlite

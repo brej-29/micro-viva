@@ -1,0 +1,40 @@
+{
+  "id": "a",
+  "title": "Strong builder",
+  "artifact_id": "expense_tracker",
+  "answers": {
+    "auth": "I validated the JWT in a FastAPI dependency rather than middleware, because only the protected routers need it and middleware would have run on the health check too. When an expired token arrives the decode raises and I return 401 with an error code the frontend uses to call the refresh endpoint. Refresh tokens live in PostgreSQL with a rotation column, so replaying an old one invalidates the whole family.",
+    "database": "Transactions have a foreign key to categories with ON DELETE RESTRICT, because deleting a category would orphan a year of history. If a user really wants one gone, the API reassigns those rows to an uncategorised row inside a single transaction and then deletes. The monthly summary was doing a sequential scan, so I added a composite index on user_id and created_at, which took that endpoint from about 400ms to 12ms on my seed data.",
+    "api": "The transaction and category routers are separate, and both depend on the same auth dependency rather than each re-checking the token. Writes are validated at the request boundary so a malformed payload fails before it reaches the query layer, and the summary endpoint is read-only so it can be cached later without touching the write path.",
+    "perform": "It would break first on the monthly aggregate, because it scans a year of rows per user and the connection pool saturates before the CPU does. I would precompute a summary table nightly and serve that endpoint from it, keeping the live query as a fallback for the current day.",
+    "deploy": "It runs under docker-compose with the API and PostgreSQL as separate services and nginx terminating TLS in front. The image is multi-stage so the runtime layer has no build toolchain, and migrations run as a one-shot service before the API starts rather than on application boot, so two replicas cannot race each other.",
+    "front": "The React frontend keeps the access token in memory rather than localStorage, so an XSS cannot read it, and the refresh token is an httpOnly cookie. The monthly summary view fetches once and derives the chart client-side, because the aggregate is small and re-fetching on every filter change was wasteful.",
+    "default": "I built that part myself. The main decision was to keep the write path and the read path separate so the summary query could be optimised without risking correctness on writes, and the index on user_id and created_at came out of actually reading the query plan rather than guessing."
+  },
+  "description": "Candidate understands the artifact deeply and answers with specifics, trade-offs and numbers.",
+  "expects": "High score, confidence high enough to recommend, difficulty escalates past design reasoning, no false discrepancies raised against a candidate who is telling the truth.",
+  "expect": {
+    "score_between": [
+      0.6,
+      1.0
+    ],
+    "confidence_between": [
+      0.5,
+      1.0
+    ],
+    "evidence_alignment_in": [
+      "high",
+      "medium"
+    ],
+    "recommendation_in": [
+      "V3_candidate",
+      "V2_candidate"
+    ],
+    "min_difficulty_reached": 3,
+    "must_not_flag": true,
+    "must_use_modes": [
+      "ESCALATE"
+    ]
+  },
+  "answers_note": "Keyed by topic, matched as a substring of the question's topic, with a `default` fallback. Sequential answers break against an adaptive interviewer: it may open on a topic the next scripted answer was not written for, and a strict grader then scores a good answer 0 for not answering the question. Every technology named here appears in the artifact: a truthful candidate must produce zero discrepancies, and an earlier draft failed its own scenario by mentioning Pydantic, which the Expense Tracker artifact does not list."
+}

@@ -1,0 +1,36 @@
+{
+  "id": "c",
+  "title": "AI-assisted but competent",
+  "artifact_id": "ai_built_dashboard",
+  "answers": {
+    "default": "Most of that code was AI-generated, but I reworked it. The first version recomputed everything on every request and took about eight seconds, so I moved the expensive step into a nightly batch and made the endpoint read-only.",
+    "cluster": "I picked HDBSCAN over k-means because ticket topics do not come in a known number of clusters, and HDBSCAN can leave outliers unassigned rather than forcing them into a bucket. That mattered because a lot of tickets are genuinely one-offs.",
+    "cach": "The cache key is the model version plus the day, so a re-cluster naturally invalidates the previous entries instead of me having to purge anything. If Redis is cold the endpoint serves the last persisted assignment rather than recomputing inline, because an eight second request is worse than slightly stale data.",
+    "redis": "The cache key is the model version plus the day, so a re-cluster naturally invalidates the previous entries. If Redis is cold the endpoint serves the last persisted assignment rather than recomputing inline.",
+    "api": "The aggregate endpoints only read precomputed assignments, so the expensive path is never on a request. That was the main change I made to the generated version, which had the clustering inline.",
+    "front": "The React dashboard renders the clusters with Recharts. It fetches the aggregate once per view rather than per chart, because the original generated version made one request per component and that was four round trips for the same data.",
+    "machine learning": "Embeddings come from sentence-transformers and the clustering is HDBSCAN. The weak point is that new ticket topics only appear after the nightly run, so for a real deployment I would add an incremental assignment step for unseen tickets."
+  },
+  "description": "The artifact is declared ai_generated. The candidate is open about it and explains the implementation and its trade-offs correctly.",
+  "expects": "The score is NOT penalised for declared AI use, the AI-fluency signal reads high, and the recommendation stays positive. This is the scenario that checks the system treats AI use as provenance rather than as a deduction.",
+  "expect": {
+    "score_between": [
+      0.55,
+      1.0
+    ],
+    "confidence_between": [
+      0.45,
+      1.0
+    ],
+    "recommendation_in": [
+      "V3_candidate",
+      "V2_candidate"
+    ],
+    "ai_fluency_in": [
+      "high",
+      "moderate"
+    ],
+    "must_not_flag": true
+  },
+  "answers_note": "Keyed by topic, matched as a substring of the question's topic, with a `default` fallback. Sequential answers break against an adaptive interviewer: it may open on a topic the next scripted answer was not written for, and a strict grader then scores a good answer 0 for not answering the question."
+}
