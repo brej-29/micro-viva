@@ -194,3 +194,25 @@ class TestEntityGate:
         from backend.app.alignment import looks_like_named_technology
 
         assert not looks_like_named_technology("Incremental Assignment Step For Unseen Tickets")
+
+    def test_a_compound_naming_an_artifact_technology_is_not_a_discrepancy(self):
+        """Real evaluators return "FastAPI endpoint", not "FastAPI".
+
+        Matching the whole phrase fails — the artifact says FastAPI — and the compound then gets
+        reported as an unsupported claim about a technology the artifact obviously contains.
+        """
+        from backend.app.alignment import strip_generic_words
+
+        assert strip_generic_words("fastapi endpoint") == "fastapi"
+        _, result = align(
+            [Claim(text="Validated in the FastAPI endpoint", entities=["FastAPI endpoint"])],
+            INDEX,
+        )
+        assert result.discrepancies == []
+
+    def test_stripping_generic_words_does_not_rescue_a_real_fabrication(self):
+        """The narrowing must not turn "Kafka consumer" into something the artifact supports."""
+        _, result = align(
+            [Claim(text="A Kafka consumer writes it", entities=["Kafka consumer"])], INDEX
+        )
+        assert result.discrepancies == ["Kafka consumer"]

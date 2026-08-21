@@ -166,7 +166,12 @@ traces back to the exact prompt and model that produced it.
 
 ## LLM integration
 
-- **Provider:** Gemini by default. In production I would put the evaluator role on Claude or GPT —
+- **Providers:** four adapters behind one `Protocol` — Gemini, Groq, Anthropic and a scripted
+  fake — selected by a single env var (`LLM_PROVIDER`). Adding one is a file implementing
+  `complete()` plus a line in `build_client`; no SDKs beyond Gemini's, since the others are one
+  `httpx.post`. The point is not breadth: it is that "swapping providers touches one adapter" is
+  demonstrated rather than claimed, and the same five scenarios have been run on three of them.
+- **Default:** Gemini. In production I would put the evaluator role on Claude or GPT —
   they judge nuanced technical answers better and the cost is trivial next to the consequence of a
   wrong verification. Gemini is the default because it is the cheapest way for a reviewer to run
   this — but note that free-tier eligibility depends on how the key's project is billed, so the
@@ -195,7 +200,13 @@ Named because I would rather say them than have them found.
   a mitigation, not a fix.
 - **Five scenarios is a smoke test, not a validation set** — and they were written by the same
   person who wrote the engine, which is the weakest form of evaluation independence.
-- **One scenario currently fails** (C, by 0.02). Analysis in [evaluation.md](evaluation.md).
+- **Two scenarios fail their score bands** (A and C) against a real evaluator, which grades good
+  answers around 0.4 where the bands expect 0.55–0.6. I have not widened the bands, because
+  tuning expectations until my own scenarios pass measures nothing. Analysis in
+  [evaluation.md](evaluation.md).
+- **The scenarios produce materially different numbers on different providers**, which means any
+  absolute threshold in `scoring.py` is entangled with the evaluator model. Constants should be
+  calibrated per model, not shipped once.
 - **Question *quality* is barely measured.** Schema validation and human review. It should be
   discriminative power: do strong and weak candidates score differently on this question?
 - **No frontend tests.** The UI is thin by design and the contract is covered on the backend, but
@@ -252,6 +263,19 @@ every scoring constant against them myself.
    billing failure is not a transient failure — it is an operator problem that silence hides. Now
    classified (`LLMUnavailable` vs `LLMTimeout`), logged with its cause, checked once at startup,
    and surfaced as `status: degraded` on `/api/health`. Six tests cover the classification.
+5. **Running against real models found six more, and one of them was in my own test harness.**
+   The offline suite passed 138 tests while the evaluator was extracting `endpoint`, `rows`,
+   `user_id`, `401` and `12ms` as "technologies" — producing 32 false discrepancies for a
+   completely truthful candidate, which is the worst thing this system can do. The thin-artifact
+   refusal turned out to be bypassed whenever the analyzer degraded, so a guarantee I had written
+   about held only on the happy path. And a real grader scored a *perfect* answer 0.00 —
+   correctly, because my harness fed scripted answers in list order to an interviewer that adapts,
+   so it was answering a question it had not been asked. The engine was right and my test was
+   wrong. Full write-up in [evaluation.md](evaluation.md); all seven have regression tests now.
+
+The pattern across all of them: AI-assisted code was fast and structurally plausible, and its
+failures were the ones that look correct and only surface when something real pushes back. The
+offline tests I wrote with it passed the whole time.
 
 The general pattern: AI was fast at producing plausible structure, and the errors it introduced
 were the ones that look right and are wrong in a way only a real transcript or a deliberate test

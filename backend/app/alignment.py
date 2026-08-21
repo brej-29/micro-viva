@@ -193,6 +193,19 @@ SemanticMatcher = Callable[[str, set[str]], tuple[str, float] | None]
 """(entity, index) -> (matched_term, score) or None. Injected; see llm/semantic.py."""
 
 
+def strip_generic_words(term: str) -> str:
+    """Reduce a compound like "FastAPI endpoint" to its actual subject, "fastapi".
+
+    A real evaluator returns compounds — "FastAPI endpoint", "Redis cache", "PostgreSQL index".
+    Matching the whole phrase against the index fails (the artifact says "FastAPI", not "FastAPI
+    endpoint"), and the phrase then gets reported as an unsupported claim about a technology the
+    artifact plainly contains. Dropping the generic half fixes it without loosening anything:
+    what remains still has to match the index on its own.
+    """
+    words = [w for w in term.split() if w not in _GENERIC_TERMS]
+    return " ".join(words)
+
+
 def match_entity(
     entity: str,
     index: set[str],
@@ -202,6 +215,11 @@ def match_entity(
     raw = normalise(entity)
     if not raw:
         return MatchMethod.NONE, None, None
+
+    # "FastAPI endpoint" is a claim about FastAPI, which the artifact may well contain.
+    core = ALIASES.get(strip_generic_words(raw), strip_generic_words(raw))
+    if core and core != raw and core in index:
+        return MatchMethod.ALIAS, core, 1.0
 
     if raw in index:
         return MatchMethod.EXACT, raw, 1.0
