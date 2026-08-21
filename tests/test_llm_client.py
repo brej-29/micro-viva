@@ -15,6 +15,7 @@ from backend.app.llm.client import (
     call_structured,
     extract_json,
 )
+from backend.app.llm.client import LLMUnavailable as LLMUnavailableErr
 from backend.app.llm.fake import FakeLLM
 from backend.app.models import Question, TopicMap
 
@@ -278,3 +279,100 @@ def test_health_reports_degraded_when_the_provider_is_unreachable(monkeypatch):
     assert body["status"] == "degraded"
     assert body["provider_ok"] is False
     assert "credit" in body["provider_detail"]
+
+
+class TestProviderFallback:
+    """A configured second provider should be tried before giving up on a template.
+
+    Motivated by a real outage: a Gemini account ran out of credit mid-session and, because every
+    role degrades gracefully, the app kept serving templated questions and looked healthy.
+    Degrading is right when there is nothing else to try — but when a fallback is configured,
+    trying it is obviously better.
+    """
+
+    class Dead:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, prompt, *, model, timeout_s, role):
+            self.calls += 1
+            raise LLMUnavailableErr("account has no credit")
+
+    class Flaky:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, prompt, *, model, timeout_s, role):
+            self.calls += 1
+            raise LLMTimeout("transient blip")
+
+    def test_a_permanent_failure_fails_over(self):
+        from backend.app.llm.client import FallbackClient
+
+        dead, good = self.Dead(), FakeLLM()
+        client = FallbackClient([("dead", dead), ("fake", good)])
+        tm = call_structured(
+            client, role="analyzer",
+            prompt="ARTIFACT " + "FastAPI PostgreSQL React Docker JWT. " * 8, schema=TopicMap,
+        )
+        assert tm.areas
+        assert client.active == "fake"
+
+    def test_a_retired_provider_is_not_re_probed(self):
+        """Re-checking a dead account on every call adds a round trip to learn nothing."""
+        from backend.app.llm.client import FallbackClient
+
+        dead = self.Dead()
+        client = FallbackClient([("dead", dead), ("fake", FakeLLM())])
+        prompt = "ARTIFACT " + "FastAPI PostgreSQL React Docker JWT. " * 8
+        for _ in range(3):
+            call_structured(client, role="analyzer", prompt=prompt, schema=TopicMap)
+        assert dead.calls == 1
+
+    def test_a_transient_failure_does_not_retire_the_primary(self):
+        """A blip must not silently move a live viva onto a different model for good."""
+        from backend.app.llm.client import FallbackClient
+
+        flaky = self.Flaky()
+        client = FallbackClient([("flaky", flaky), ("fake", FakeLLM())])
+        call_structured(
+            client, role="analyzer",
+            prompt="ARTIFACT " + "FastAPI PostgreSQL React Docker JWT. " * 8, schema=TopicMap,
+        )
+        assert "flaky" not in client._retired
+        assert client.active == "flaky"
+
+    def test_an_exhausted_chain_raises_so_the_role_can_degrade(self):
+        from backend.app.llm.client import FallbackClient
+
+        client = FallbackClient([("dead1", self.Dead()), ("dead2", self.Dead())])
+        with pytest.raises(LLMUnavailableErr):
+            call_structured(client, role="analyzer", prompt="x", schema=TopicMap)
+
+    def test_no_fallback_configured_returns_a_bare_client(self, monkeypatch):
+        """The wrapper only appears when it was asked for."""
+        from backend.app import settings
+        from backend.app.llm.client import FallbackClient, build_client
+
+        monkeypatch.setattr(settings, "FALLBACK_PROVIDERS", [])
+        assert not isinstance(build_client("fake"), FallbackClient)
+
+    def test_each_provider_gets_its_own_model_ids(self, monkeypatch):
+        """MODEL_FAST is a provider-specific id: handing a Gemini model to Anthropic is a 404."""
+        from backend.app import settings
+        from backend.app.llm.client import FallbackClient
+
+        seen = []
+
+        class Recorder:
+            def complete(self, prompt, *, model, timeout_s, role):
+                seen.append(model)
+                raise LLMUnavailableErr("nope")
+
+        monkeypatch.setattr(settings, "PROVIDER", "gemini")
+        monkeypatch.setattr(settings, "MODEL_FAST", "gemini-only-model")
+        client = FallbackClient([("gemini", Recorder()), ("anthropic", Recorder())])
+        with pytest.raises(LLMUnavailableErr):
+            call_structured(client, role="analyzer", prompt="x", schema=TopicMap)
+        assert seen[0] == "gemini-only-model"
+        assert seen[1] != "gemini-only-model"

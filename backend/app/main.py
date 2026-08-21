@@ -78,7 +78,8 @@ def health() -> dict[str, object]:
         # "degraded" means the API is up but every LLM call will fall back to a template.
         # Reporting "ok" here would be exactly the silent failure this endpoint exists to catch.
         "status": "ok" if PROVIDER_STATUS["ok"] else "degraded",
-        "provider": settings.PROVIDER,
+        "provider": getattr(engine.client, "active", settings.PROVIDER),
+        "provider_chain": getattr(engine.client, "names", [settings.PROVIDER]),
         "provider_ok": PROVIDER_STATUS["ok"],
         "provider_detail": PROVIDER_STATUS["detail"],
         "model_version": settings.model_version(),

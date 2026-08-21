@@ -292,6 +292,9 @@ class StartResponse(BaseModel):
     artifact: Artifact
     topic_map: TopicMap
     status: SessionStatus
+    # The opening decision, for the same reason /answer returns one: an unexplained first
+    # question is the one a reviewer is most likely to assume was pre-written.
+    spec: QuestionSpec | None = None
     question: Question | None = None
     progress: Progress | None = None
     result: VivaResult | None = None

@@ -126,6 +126,7 @@ class Engine:
         return StartResponse(
             session_id=session_id, artifact=artifact, topic_map=topic_map,
             status=SessionStatus.ACTIVE,
+            spec=QuestionSpec.model_validate(pending["spec"]),
             question=Question.model_validate(pending["question"]),
             progress=Progress(index=pending["index"], max=settings.MAX_QUESTIONS),
         )

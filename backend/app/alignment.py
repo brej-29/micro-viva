@@ -107,6 +107,8 @@ _GENERIC_TERMS = {
     "function", "class", "method", "variable", "loop", "algorithm", "logic", "state",
     "health check", "summary table", "seed data", "nightly batch", "nightly run",
     "on delete restrict", "on delete cascade", "gateway", "protocol", "endpoint url",
+    "http", "https", "status code", "response code", "header", "headers", "payload", "body",
+    "get", "post", "put", "patch", "delete", "url", "uri", "json", "xml", "csv",
     # Provenance and process vocabulary — describes how the work was done, not what it uses.
     "ai", "ai-generated", "ai generated", "ai-assisted", "ai assisted", "llm", "chatgpt prompt",
     "code review", "refactor", "refactoring", "unit test", "integration test", "ci", "cd",
@@ -149,6 +151,13 @@ def looks_like_named_technology(entity: str) -> bool:
         return False
     term = normalise(e)
     if _MEASUREMENT.match(term):
+        return False
+    if any(w.isdigit() for w in term.split()):
+        # "HTTP 401", "500 error", "port 5432" — a status code or a number with a label, not the
+        # name of a technology. Found in a live session, where "HTTP 401" was reported as an
+        # unsupported claim about a project that obviously returns 401s.
+        # Deliberately also rejects "HTTP/2": precision matters more here than catching a
+        # protocol version nobody fabricates.
         return False
     if len(term.split()) > MAX_ENTITY_WORDS:
         return False

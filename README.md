@@ -71,7 +71,7 @@ docker compose up --build
 **Tests and evaluation:**
 
 ```bash
-pytest                    # 135 tests, offline, ~13s
+pytest                    # 161 tests, offline, ~18s
 python eval/run.py        # the five evaluation scenarios
 ```
 
@@ -167,7 +167,11 @@ traces back to the exact prompt and model that produced it.
 ## LLM integration
 
 - **Providers:** four adapters behind one `Protocol` — Gemini, Groq, Anthropic and a scripted
-  fake — selected by a single env var (`LLM_PROVIDER`). Adding one is a file implementing
+  fake — selected by a single env var (`LLM_PROVIDER`), with an optional ordered fallback chain
+  (`LLM_PROVIDER_FALLBACK=anthropic,groq`). Only *permanent* failures fail over and retire a
+  provider; a transient blip must not silently move a live viva onto a different model. This
+  exists because a provider account ran out of credit mid-session and, since every role degrades
+  gracefully, the app kept serving templates and looked perfectly healthy. Adding one is a file implementing
   `complete()` plus a line in `build_client`; no SDKs beyond Gemini's, since the others are one
   `httpx.post`. The point is not breadth: it is that "swapping providers touches one adapter" is
   demonstrated rather than claimed, and the same five scenarios have been run on three of them.

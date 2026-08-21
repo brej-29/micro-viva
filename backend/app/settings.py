@@ -24,6 +24,14 @@ def _b(name: str, default: bool) -> bool:
 
 PROVIDER = os.getenv("LLM_PROVIDER", "fake").strip().lower()
 
+# Ordered fallback chain, e.g. LLM_PROVIDER_FALLBACK=anthropic,groq
+# Empty by default: falling back silently is only acceptable when it was asked for.
+FALLBACK_PROVIDERS = [
+    p.strip().lower()
+    for p in os.getenv("LLM_PROVIDER_FALLBACK", "").split(",")
+    if p.strip()
+]
+
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
@@ -71,8 +79,18 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
 DB_PATH = ROOT / os.getenv("DB_PATH", "data/microviva.sqlite")
 
 
+def models_for(provider: str) -> tuple[str, str]:
+    """The (fast, strong) pair for a provider. MODEL_FAST/MODEL_STRONG override the ACTIVE
+    provider only — they are provider-specific ids, so applying them to a fallback would ask
+    Anthropic for a Gemini model."""
+    if provider == PROVIDER:
+        return MODEL_FAST, MODEL_STRONG
+    return _DEFAULT_MODELS.get(provider, _DEFAULT_MODELS["fake"])
+
+
 def model_version() -> str:
     """Stamped into every stored result. The brief lists model version as part of the record."""
     if PROVIDER == "fake":
         return "fake/scripted"
-    return f"{PROVIDER}:fast={MODEL_FAST},strong={MODEL_STRONG}"
+    chain = "+".join([PROVIDER, *FALLBACK_PROVIDERS])
+    return f"{chain}:fast={MODEL_FAST},strong={MODEL_STRONG}"

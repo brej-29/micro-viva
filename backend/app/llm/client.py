@@ -14,6 +14,7 @@ an ordinary function that calls `call_structured`.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -22,6 +23,8 @@ from typing import Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from .. import settings
+
+_log = logging.getLogger("microviva.llm")
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -240,9 +243,66 @@ def _complete_with_backoff(client: LLMClient, prompt: str, *, model: str, role: 
     raise AssertionError("unreachable")
 
 
-def build_client(provider: str | None = None) -> LLMClient:
-    """Provider selection is one env var. Adding a provider is one file + one line here."""
-    provider = (provider or settings.PROVIDER).lower()
+class FallbackClient:
+    """Tries providers in order, and remembers which ones are dead.
+
+    Motivated by an actual outage during development: a Gemini account ran out of credit
+    mid-session, and because every role degrades gracefully the app kept serving templated
+    questions and looked healthy. Degrading is the right behaviour when there is nothing else to
+    try — but when a second provider is configured, trying it is obviously better than falling
+    back to a template.
+
+    Two rules make this safe rather than just hopeful:
+
+      * Only PERMANENT failures retire a provider. A timeout is transient; the primary may well
+        answer the next call, and retiring it over one blip would silently move the whole session
+        onto a different model mid-viva.
+      * A retired provider is skipped for the rest of the process. Re-probing a dead account on
+        every call adds a round trip to every single request to learn nothing new.
+
+    If the whole chain is exhausted the last error propagates, and the roles degrade as before.
+    """
+
+    def __init__(self, chain: list[tuple[str, LLMClient]]) -> None:
+        if not chain:
+            raise ValueError("fallback chain is empty")
+        self._chain = chain
+        self._retired: set[str] = set()
+
+    @property
+    def active(self) -> str:
+        for name, _ in self._chain:
+            if name not in self._retired:
+                return name
+        return self._chain[-1][0]
+
+    @property
+    def names(self) -> list[str]:
+        return [name for name, _ in self._chain]
+
+    def complete(self, prompt: str, *, model: str, timeout_s: float, role: str) -> str:
+        last: Exception | None = None
+        for name, client in self._chain:
+            if name in self._retired:
+                continue
+            # `model` was resolved for the primary; each provider needs its own id.
+            fast, strong = settings.models_for(name)
+            resolved = strong if role == "answer_evaluator" else fast
+            try:
+                return client.complete(prompt, model=resolved, timeout_s=timeout_s, role=role)
+            except LLMUnavailable as exc:
+                _log.warning(
+                    "provider %r is unusable (%s); retiring it and failing over", name, exc
+                )
+                self._retired.add(name)
+                last = exc
+            except LLMTimeout as exc:
+                _log.warning("provider %r failed transiently (%s); trying the next one", name, exc)
+                last = exc
+        raise last or LLMUnavailable("no providers left in the chain")
+
+
+def _single(provider: str) -> LLMClient:
     if provider == "fake":
         from .fake import FakeLLM
 
@@ -260,6 +320,23 @@ def build_client(provider: str | None = None) -> LLMClient:
 
         return AnthropicClient()
     raise ValueError(
-        f"unknown LLM_PROVIDER: {provider!r} "
-        "(expected 'fake', 'gemini', 'groq' or 'anthropic')"
+        f"unknown provider: {provider!r} (expected 'fake', 'gemini', 'groq' or 'anthropic')"
     )
+
+
+def build_client(provider: str | None = None) -> LLMClient:
+    """Provider selection is one env var; the fallback chain is a second one."""
+    provider = (provider or settings.PROVIDER).lower()
+
+    chain: list[tuple[str, LLMClient]] = []
+    for name in [provider, *settings.FALLBACK_PROVIDERS]:
+        if name == provider and chain:
+            continue
+        try:
+            chain.append((name, _single(name)))
+        except Exception as exc:  # noqa: BLE001 — a misconfigured fallback must not break startup
+            if name == provider:
+                raise
+            _log.warning("fallback provider %r is not usable, skipping it: %s", name, exc)
+
+    return chain[0][1] if len(chain) == 1 else FallbackClient(chain)

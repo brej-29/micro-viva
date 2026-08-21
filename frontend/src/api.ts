@@ -90,11 +90,24 @@ export interface VivaResult {
 
 export interface Progress { index: number; max: number }
 
+/** Startup provider check. Surfaced in the UI so a misconfigured deployment is visible to a
+ *  reviewer rather than only to whoever reads the server log. */
+export interface Health {
+  status: "ok" | "degraded";
+  provider: string;
+  provider_chain: string[];
+  provider_ok: boolean;
+  provider_detail: string;
+  model_version: string;
+  artifacts: number;
+}
+
 export interface StartResponse {
   session_id: string;
   artifact: Artifact;
   topic_map: TopicMap;
   status: SessionStatus;
+  spec: QuestionSpec | null;
   question: Question | null;
   progress: Progress | null;
   result: VivaResult | null;
@@ -137,6 +150,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  health: () => request<Health>("/api/health"),
   artifacts: () => request<Artifact[]>("/api/artifacts"),
   start: (artifact_id: string) =>
     request<StartResponse>("/api/viva/start", {
@@ -151,35 +165,95 @@ export const api = {
   result: (sessionId: string) => request<VivaResult>(`/api/viva/${sessionId}/result`),
 };
 
-/** Demo answers (D20). Labelled as such in the UI — never disguised as real input. */
-export const DEMO_ANSWERS: { label: string; hint: string; text: string }[] = [
+/**
+ * Demo answers (D20), keyed by topic.
+ *
+ * They were a flat list first, which quietly broke the demo: the interviewer is *adaptive*, so
+ * it might open on database indexing while the single "Strong" answer was written about JWT.
+ * A real evaluator then grades a good answer 0.00 — correctly, because it does not answer the
+ * question — and the reviewer sees the engine look broken while it is working perfectly.
+ *
+ * Exactly the same bug bit the backend evaluation harness. Static fixtures cannot exercise an
+ * adaptive system without accounting for the adaptation.
+ */
+type DemoAnswer = { label: string; hint: string; byTopic: Record<string, string>; fallback: string };
+
+export const DEMO_ANSWERS: DemoAnswer[] = [
   {
     label: "Strong",
-    hint: "specific, with reasoning and trade-offs — watch the difficulty escalate",
-    text:
-      "I validated the token in a dependency rather than middleware, because only the protected " +
-      "routers need it and middleware would have run on the health check too. When an expired " +
-      "token arrives the decode raises and I return 401 with an error code the frontend uses to " +
-      "call the refresh endpoint, and refresh tokens rotate so replaying an old one invalidates " +
-      "the whole family.",
+    hint: "specific, with reasoning and trade-offs — watch the difficulty climb",
+    fallback:
+      "I built that part myself, and the decision I'd defend is keeping the read path separate " +
+      "from the write path so the reporting query could be optimised without risking correctness " +
+      "on writes. The index came out of reading the query plan, not guessing.",
+    byTopic: {
+      auth:
+        "I validate the token in a dependency rather than middleware, because only the protected " +
+        "routers need it and middleware would have run on the health check too. An expired token " +
+        "raises on decode and I return 401 with an error code the frontend uses to hit refresh; " +
+        "refresh tokens rotate, so replaying an old one invalidates the whole family.",
+      token:
+        "Refresh tokens are stored with a rotation column, so reusing an old one invalidates the " +
+        "family rather than just failing. That was the trade-off for keeping them long-lived " +
+        "without accepting replay.",
+      database:
+        "Transactions have a foreign key to categories with ON DELETE RESTRICT, because deleting " +
+        "a category would orphan a year of history. The monthly summary was doing a sequential " +
+        "scan, so I added a composite index on user_id and created_at — user_id first because it " +
+        "is the equality predicate and created_at is the range, which is the order the planner " +
+        "can actually use.",
+      index:
+        "The composite index is on (user_id, created_at) in that order: equality column first, " +
+        "range column second, so the planner can seek rather than scan. I checked with EXPLAIN " +
+        "that it stopped doing a sequential scan, and the endpoint went from about 400ms to 12ms.",
+      perform:
+        "It breaks first on the monthly aggregate, because it scans a year of rows per user and " +
+        "the connection pool saturates before the CPU does. I'd precompute a nightly summary " +
+        "table and serve the endpoint from that, keeping the live query for the current day.",
+      api:
+        "The routers are split by resource and both depend on the same auth dependency rather " +
+        "than each re-checking the token. Writes are validated at the request boundary so a " +
+        "malformed payload fails before it reaches the query layer.",
+      deploy:
+        "It runs under docker-compose with the API and the database as separate services and " +
+        "nginx terminating TLS. The image is multi-stage so the runtime layer has no build " +
+        "toolchain, and migrations run as a one-shot service before the API starts rather than " +
+        "on boot, so two replicas cannot race each other.",
+      front:
+        "The frontend keeps the access token in memory rather than localStorage so an XSS cannot " +
+        "read it, and the refresh token is an httpOnly cookie. The summary view fetches once and " +
+        "derives the chart client-side, because re-fetching on every filter change was wasteful.",
+    },
   },
   {
     label: "Vague",
-    hint: "fluent but empty — watch it drop the difficulty and clarify",
-    text:
+    hint: "fluent but empty — watch the difficulty drop and the question get easier",
+    fallback:
       "I used best practices for that part, it is the usual standard stuff that everyone uses " +
       "for this kind of application and it just works.",
+    byTopic: {},
   },
   {
     label: "Unsupported claim",
-    hint: "names Kafka, which is not in the artifact — watch the discrepancy flag",
-    text:
-      "I used Kafka for asynchronous processing so the summary rebuilds do not block the " +
-      "request path, and the consumers write into Elasticsearch.",
+    hint: "names Kafka, which is not in this artifact — watch the discrepancy flag",
+    fallback:
+      "I used Kafka for asynchronous processing so the rebuilds do not block the request path, " +
+      "and the consumers write into Elasticsearch.",
+    byTopic: {},
   },
   {
     label: "No answer",
-    hint: "an honest blank — scored as absent, not wrong",
-    text: "I don't know",
+    hint: "an honest blank — recorded as absent, not wrong",
+    fallback: "I don't know",
+    byTopic: {},
   },
 ];
+
+/** Pick the demo answer that fits the topic actually being asked about. */
+export function demoAnswerFor(answer: DemoAnswer, topic: string): string {
+  const low = (topic || "").toLowerCase();
+  for (const [key, text] of Object.entries(answer.byTopic)) {
+    if (low.includes(key)) return text;
+  }
+  return answer.fallback;
+}

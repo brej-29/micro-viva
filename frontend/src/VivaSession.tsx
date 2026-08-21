@@ -1,24 +1,138 @@
-import { useState } from "react";
-import type {
-  Artifact, EvaluationSummary, Question, QuestionSpec, TopicMap,
-} from "./api";
+import { useEffect, useRef, useState } from "react";
+import { demoAnswerFor } from "./api";
+import type { Artifact, EvaluationSummary, Question, QuestionSpec, TopicMap } from "./api";
+import { DIFFICULTY_COPY, MODE_COPY } from "./copy";
+import { ArrowDown, ArrowRight, ArrowUp, Flag, Minus, Warning } from "./icons";
 
-const MODE_COPY: Record<string, string> = {
-  PIVOT: "Opening a new area",
-  PROBE: "Drilling into your own words",
-  ESCALATE: "Going harder — that was strong",
-  CLARIFY: "Easing off to find the floor",
-  CHALLENGE: "Checking a claim against the artifact",
+const ALIGN_TONE: Record<string, string> = {
+  high: "text-[var(--color-ok)]",
+  medium: "text-[var(--color-warn)]",
+  low: "text-[var(--color-risk)]",
 };
 
-const ALIGNMENT_TONE: Record<string, string> = {
-  high: "text-emerald-300",
-  medium: "text-amber-300",
-  low: "text-red-300",
-};
+/** Difficulty as five ticks. A number alone ("L3") means nothing to a first-time reader;
+ *  the shape shows movement between questions at a glance. */
+function DifficultyMeter({ level }: { level: number }) {
+  return (
+    <span
+      className="inline-flex items-center gap-[3px]"
+      title={`L${level} — ${DIFFICULTY_COPY[level] ?? ""}`}
+    >
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span
+          key={n}
+          className={`h-3 w-[3px] rounded-full transition-colors duration-300 ${
+            n <= level ? "bg-[var(--color-accent)]" : "bg-[var(--color-hairline-strong)]"
+          }`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function ModeIcon({ mode }: { mode: string }) {
+  if (mode === "ESCALATE") return <ArrowUp size={14} />;
+  if (mode === "CLARIFY") return <ArrowDown size={14} />;
+  if (mode === "CHALLENGE") return <Flag size={14} />;
+  if (mode === "PIVOT") return <ArrowRight size={14} />;
+  return <Minus size={14} />;
+}
+
+/** The engine's reasoning, shown rather than described.
+ *
+ *  This panel is the most important thing on the screen. Adaptivity that a reviewer cannot see is
+ *  indistinguishable from five questions generated up front, so the QuestionSpec the policy
+ *  produced — the same object the backend tests assert on — is surfaced verbatim. */
+function WhyThisQuestion({ spec }: { spec: QuestionSpec }) {
+  const copy = MODE_COPY[spec.mode] ?? { label: spec.mode, blurb: "" };
+  const isChallenge = spec.mode === "CHALLENGE";
+
+  return (
+    <section
+      className={`rise border-l-2 pl-4 ${
+        isChallenge ? "border-[var(--color-risk)]" : "border-[var(--color-accent-dim)]"
+      }`}
+    >
+      <p className="eyebrow flex items-center gap-1.5">
+        <ModeIcon mode={spec.mode} /> Why this question
+      </p>
+      <p
+        className={`mt-2 text-[14px] font-medium ${
+          isChallenge ? "text-[var(--color-risk)]" : "text-[var(--color-accent)]"
+        }`}
+      >
+        {copy.label}
+      </p>
+      <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-fg-muted)]">{spec.reason}</p>
+      <p className="mono mt-3 text-[10.5px] tracking-wide text-[var(--color-fg-faint)]">
+        policy → {spec.mode} · {spec.topic} · L{spec.difficulty}
+      </p>
+    </section>
+  );
+}
+
+function PreviousAnswer({ evaluation }: { evaluation: EvaluationSummary }) {
+  if (evaluation.no_answer) {
+    return (
+      <div className="rise border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-3">
+        <p className="eyebrow">Your last answer</p>
+        <p className="mt-1.5 text-[13.5px] text-[var(--color-fg-muted)]">
+          Recorded as <span className="text-[var(--color-fg)]">no answer</span> — absent, not wrong.
+          It is excluded from the score, and lowers confidence instead.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rise border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-3">
+      <p className="eyebrow">Your last answer</p>
+      <dl className="mt-2 flex flex-wrap gap-x-7 gap-y-1.5 text-[13.5px]">
+        <div className="flex gap-2">
+          <dt className="text-[var(--color-fg-faint)]">Understanding</dt>
+          <dd className="font-medium text-[var(--color-fg)]">{evaluation.understanding}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt className="text-[var(--color-fg-faint)]">Artifact alignment</dt>
+          <dd className={`font-medium ${ALIGN_TONE[evaluation.alignment]}`}>
+            {evaluation.alignment}
+          </dd>
+        </div>
+        <div className="flex gap-2">
+          <dt className="text-[var(--color-fg-faint)]">Quality</dt>
+          <dd className="mono text-[var(--color-fg-muted)]">
+            {evaluation.answer_quality.toFixed(2)}
+          </dd>
+        </div>
+      </dl>
+
+      {evaluation.flags.length > 0 && (
+        <p className="mt-3 flex items-start gap-2 border-t border-[var(--color-hairline)] pt-3 text-[13px]">
+          <Flag size={14} className="mt-0.5 shrink-0 text-[var(--color-risk)]" />
+          <span>
+            <span className="text-[var(--color-risk)]">Not found in the artifact:</span>{" "}
+            <span className="mono text-[var(--color-fg)]">{evaluation.flags.join(", ")}</span>
+            <span className="mt-0.5 block text-[12px] text-[var(--color-fg-faint)]">
+              Flagged for a human to look at. A real project can legitimately contain something its
+              one-paragraph summary left out.
+            </span>
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function VivaSession({
-  artifact, topicMap, question, spec, evaluation, progress, busy, demoAnswers, onAnswer,
+  artifact,
+  topicMap,
+  question,
+  spec,
+  evaluation,
+  progress,
+  busy,
+  demoAnswers,
+  onAnswer,
 }: {
   artifact: Artifact;
   topicMap: TopicMap | null;
@@ -27,156 +141,176 @@ export function VivaSession({
   evaluation: EvaluationSummary | null;
   progress: { index: number; max: number } | null;
   busy: boolean;
-  demoAnswers: { label: string; hint: string; text: string }[];
+  demoAnswers: { label: string; hint: string; byTopic: Record<string, string>; fallback: string }[];
   onAnswer: (text: string) => void;
 }) {
   const [text, setText] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const index = progress?.index ?? 1;
+
+  // Focus the answer box on each new question: this screen has exactly one job at a time.
+  useEffect(() => {
+    box.current?.focus();
+  }, [question.text]);
 
   function submit() {
+    if (busy) return;
     onAnswer(text);
     setText("");
   }
 
+  const tested = new Set<string>([question.topic]);
+
   return (
-    <div className="grid gap-6 md:grid-cols-[1fr_260px]">
-      <div>
-        {/* What the previous answer was judged to be. Shown before the next question so the
-            cause and the effect sit next to each other. */}
-        {evaluation && (
-          <div className="mb-5 rounded border border-edge bg-panel/60 px-4 py-3 text-sm">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <span className="text-xs uppercase tracking-wider text-muted">Previous answer</span>
-              {evaluation.no_answer ? (
-                <span className="text-muted">
-                  no answer — recorded as absent, not as wrong
-                </span>
-              ) : (
-                <>
-                  <span>
-                    understanding <b>{evaluation.understanding}</b>
-                  </span>
-                  <span>
-                    artifact alignment{" "}
-                    <b className={ALIGNMENT_TONE[evaluation.alignment]}>{evaluation.alignment}</b>
-                  </span>
-                  <span className="text-muted">
-                    quality {evaluation.answer_quality.toFixed(2)}
-                  </span>
-                </>
-              )}
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14">
+      <div className="min-w-0">
+        {evaluation && <PreviousAnswer evaluation={evaluation} />}
+
+        <div className={evaluation ? "mt-9" : ""}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="eyebrow">
+              Question {index} of up to {progress?.max ?? 5}
+            </p>
+            <div className="flex items-center gap-3">
+              <span className="mono text-[11px] tracking-wide text-[var(--color-fg-muted)]">
+                {question.topic}
+              </span>
+              <DifficultyMeter level={question.difficulty} />
+              <span className="mono text-[11px] text-[var(--color-fg-faint)]">
+                {DIFFICULTY_COPY[question.difficulty]}
+              </span>
             </div>
-            {evaluation.flags.length > 0 && (
-              <p className="mt-2 text-red-300">
-                Not found in the artifact: <b>{evaluation.flags.join(", ")}</b>
-                <span className="ml-1 text-xs text-red-200/60">
-                  — flagged for review, not treated as proof of anything
-                </span>
-              </p>
-            )}
           </div>
-        )}
 
-        <div className="flex items-baseline justify-between">
-          <span className="text-xs uppercase tracking-wider text-muted">
-            Question {progress?.index ?? 1} of up to {progress?.max ?? 5}
-          </span>
-          <span className="text-xs text-muted">
-            {question.topic} · L{question.difficulty}
-          </span>
-        </div>
-
-        <p className="mt-3 text-lg leading-relaxed">{question.text}</p>
-
-        {question.degraded && (
-          <p className="mt-2 text-xs text-amber-300/80">
-            Generated from a template — the model call failed for this turn. The viva continues,
-            and the final confidence is reduced to reflect it.
-          </p>
-        )}
-
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
-          }}
-          disabled={busy}
-          rows={7}
-          placeholder="Answer in your own words…"
-          className="mt-4 w-full resize-y rounded border border-edge bg-panel p-3 text-sm
-                     outline-none transition focus:border-accent/60 disabled:opacity-50"
-        />
-
-        <div className="mt-3 flex items-center gap-3">
-          <button
-            onClick={submit}
-            disabled={busy}
-            className="rounded bg-accent px-4 py-2 text-sm font-medium text-ink transition
-                       hover:brightness-110 disabled:opacity-40"
+          <h2
+            key={question.text}
+            className="rise display mt-5 text-[clamp(1.5rem,3.4vw,2.05rem)] leading-[1.25] text-[var(--color-fg)]"
           >
-            {busy ? "Evaluating…" : "Submit answer"}
-          </button>
-          <span className="text-xs text-muted">Ctrl/Cmd + Enter</span>
+            {question.text}
+          </h2>
+
+          {question.degraded && (
+            <p className="mt-3 flex items-start gap-2 text-[12.5px] text-[var(--color-warn)]">
+              <Warning size={14} className="mt-0.5 shrink-0" />
+              <span>
+                Templated fallback — the model call failed for this turn. The viva continues, and
+                the final confidence is reduced to reflect it.
+              </span>
+            </p>
+          )}
         </div>
 
-        {/* D20: a reviewer should be able to feel the adaptivity without inventing technical
-            answers first. Labelled as demo input rather than disguised. */}
-        <div className="mt-6 rounded border border-dashed border-edge p-3">
-          <p className="text-xs uppercase tracking-wider text-muted">
-            Demo answers — for trying the engine, not real input
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-7">
+          <label htmlFor="answer" className="eyebrow">
+            Your answer
+          </label>
+          <textarea
+            id="answer"
+            ref={box}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+            }}
+            disabled={busy}
+            rows={8}
+            placeholder="Explain it the way you would to a colleague who is about to work on this code."
+            /* 16px on mobile: anything smaller makes iOS zoom the viewport on focus. */
+            className="mono mt-2 w-full resize-y rounded-sm border border-[var(--color-hairline)]
+                       bg-[var(--color-surface)] p-4 text-[16px] leading-relaxed sm:text-[13.5px]
+                       text-[var(--color-fg)] placeholder:text-[var(--color-fg-faint)]
+                       transition-colors duration-200 outline-none
+                       focus:border-[var(--color-accent-dim)] disabled:opacity-50"
+          />
+
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <button
+              onClick={submit}
+              disabled={busy}
+              className="mono inline-flex min-h-11 items-center gap-2 rounded-sm bg-[var(--color-accent)]
+                         px-4 py-2.5 text-[12px] tracking-wide text-[var(--color-accent-ink)]
+                         uppercase transition-all duration-200 hover:brightness-110
+                         active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {busy ? <span className="pulse-soft">Evaluating…</span> : "Submit answer"}
+              {!busy && <ArrowRight size={14} />}
+            </button>
+            <span className="mono text-[11px] text-[var(--color-fg-faint)]">⌘/Ctrl + Enter</span>
+          </div>
+        </div>
+
+        {/* Demo affordances, labelled as such. A reviewer should be able to feel the adaptivity
+            without first inventing plausible technical answers — but disguising them as real
+            input would cost more than it earned. */}
+        <div className="mt-9 border-t border-dashed border-[var(--color-hairline)] pt-5">
+          <p className="eyebrow">Demo answers — for trying the engine, not real input</p>
+          <div className="mt-3 flex flex-wrap gap-2">
             {demoAnswers.map((d) => (
               <button
                 key={d.label}
                 disabled={busy}
                 title={d.hint}
-                onClick={() => setText(d.text)}
-                className="rounded border border-edge px-2.5 py-1 text-xs text-muted transition
-                           hover:border-accent hover:text-accent disabled:opacity-40"
+                onClick={() => {
+                  setText(demoAnswerFor(d, question.topic));
+                  box.current?.focus();
+                }}
+                className="mono min-h-11 rounded-sm border border-[var(--color-hairline-strong)] px-3 py-1.5
+                           text-[11.5px] text-[var(--color-fg-muted)] transition-colors duration-200
+                           hover:border-[var(--color-accent-dim)] hover:text-[var(--color-accent)]
+                           disabled:opacity-40"
               >
                 {d.label}
               </button>
             ))}
           </div>
+          <p className="mt-2 text-[12px] text-[var(--color-fg-faint)]">
+            Try <span className="text-[var(--color-fg-muted)]">Unsupported claim</span> — it names
+            Kafka, which is not in this project.
+          </p>
         </div>
       </div>
 
-      <aside className="space-y-4 text-sm">
-        <section className="rounded border border-edge bg-panel p-3">
-          <h3 className="text-xs uppercase tracking-wider text-muted">Artifact</h3>
-          <p className="mt-1.5 font-medium">{artifact.title}</p>
-          <p className="mt-1 text-xs text-muted">{artifact.skills.join(" · ")}</p>
+      {/* ── Rail ─────────────────────────────────────────────────────────── */}
+      <aside className="space-y-7 lg:border-l lg:border-[var(--color-hairline)] lg:pl-8">
+        {spec && <WhyThisQuestion spec={spec} />}
+
+        <section>
+          <p className="eyebrow">Under examination</p>
+          <p className="mt-2 text-[14px] font-medium text-[var(--color-fg)]">{artifact.title}</p>
+          <ul className="mono mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[var(--color-fg-faint)]">
+            {artifact.skills.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
         </section>
 
-        {/* The engine's reasoning, made visible. Adaptivity nobody can see is indistinguishable
-            from five pre-generated questions. */}
-        {spec && (
-          <section className="rounded border border-accent/30 bg-accent/5 p-3">
-            <h3 className="text-xs uppercase tracking-wider text-accent/80">
-              Why this question?
-            </h3>
-            <p className="mt-1.5 font-medium">{MODE_COPY[spec.mode] ?? spec.mode}</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted">{spec.reason}</p>
-            <p className="mt-2 font-mono text-[10px] text-muted">
-              policy → {spec.mode} · {spec.topic} · L{spec.difficulty}
-            </p>
-          </section>
-        )}
-
         {topicMap && (
-          <section className="rounded border border-edge bg-panel p-3">
-            <h3 className="text-xs uppercase tracking-wider text-muted">Areas found</h3>
-            <ul className="mt-1.5 space-y-1 text-xs">
-              {topicMap.areas.map((a) => (
-                <li key={a.name} className="flex justify-between gap-2">
-                  <span className={a.name === question.topic ? "text-accent" : ""}>{a.name}</span>
-                  <span className="text-muted">{a.testability}</span>
-                </li>
-              ))}
+          <section>
+            <p className="eyebrow">Areas found in the artifact</p>
+            <ul className="mt-2.5 space-y-1.5">
+              {topicMap.areas.map((a) => {
+                const active = tested.has(a.name);
+                return (
+                  <li key={a.name} className="flex items-baseline justify-between gap-3 text-[12.5px]">
+                    <span
+                      className={
+                        active
+                          ? "text-[var(--color-accent)]"
+                          : "text-[var(--color-fg-muted)]"
+                      }
+                    >
+                      {active && <span className="mono mr-1 text-[10px]">▸</span>}
+                      {a.name}
+                    </span>
+                    <span className="mono shrink-0 text-[10.5px] text-[var(--color-fg-faint)]">
+                      {a.testability}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
-            <p className="mt-2 text-[11px] text-muted">
-              Artifact detail: {(topicMap.detail_sufficiency * 100).toFixed(0)}%
+            <p className="mono mt-3 text-[10.5px] text-[var(--color-fg-faint)]">
+              artifact detail {(topicMap.detail_sufficiency * 100).toFixed(0)}%
             </p>
           </section>
         )}

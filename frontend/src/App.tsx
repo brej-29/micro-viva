@@ -10,10 +10,10 @@
 import { useEffect, useReducer } from "react";
 import {
   api, DEMO_ANSWERS,
-  type AnswerResponse, type Artifact, type EvaluationSummary,
+  type AnswerResponse, type Artifact, type EvaluationSummary, type Health,
   type Question, type QuestionSpec, type TopicMap, type VivaResult,
 } from "./api";
-import { ArtifactPicker } from "./ArtifactPicker";
+import { Home } from "./Home";
 import { ResultReport } from "./ResultReport";
 import { VivaSession } from "./VivaSession";
 
@@ -21,6 +21,7 @@ type Phase = "picking" | "viva" | "done";
 
 interface State {
   phase: Phase;
+  health: Health | null;
   artifacts: Artifact[];
   artifact: Artifact | null;
   topicMap: TopicMap | null;
@@ -35,16 +36,18 @@ interface State {
 }
 
 type Action =
+  | { type: "health"; health: Health }
   | { type: "artifacts"; artifacts: Artifact[] }
   | { type: "busy" }
   | { type: "error"; message: string }
   | { type: "started"; artifact: Artifact; topicMap: TopicMap; sessionId: string;
-      question: Question | null; progress: State["progress"]; result: VivaResult | null }
+      spec: QuestionSpec | null; question: Question | null;
+      progress: State["progress"]; result: VivaResult | null }
   | { type: "answered"; response: AnswerResponse }
   | { type: "reset" };
 
 const initial: State = {
-  phase: "picking", artifacts: [], artifact: null, topicMap: null, sessionId: null,
+  phase: "picking", health: null, artifacts: [], artifact: null, topicMap: null, sessionId: null,
   question: null, spec: null, lastEvaluation: null, progress: null, result: null,
   busy: false, error: null,
 };
@@ -52,6 +55,8 @@ const initial: State = {
 /** The viva is a state machine on the backend; mirroring that here keeps the two in step. */
 function reducer(state: State, action: Action): State {
   switch (action.type) {
+    case "health":
+      return { ...state, health: action.health };
     case "artifacts":
       return { ...state, artifacts: action.artifacts };
     case "busy":
@@ -63,7 +68,7 @@ function reducer(state: State, action: Action): State {
         ...state, busy: false, error: null,
         artifact: action.artifact, topicMap: action.topicMap, sessionId: action.sessionId,
         question: action.question, progress: action.progress, result: action.result,
-        spec: null, lastEvaluation: null,
+        spec: action.spec, lastEvaluation: null,
         phase: action.question ? "viva" : "done",
       };
     case "answered":
@@ -77,7 +82,7 @@ function reducer(state: State, action: Action): State {
         phase: action.response.status === "active" ? "viva" : "done",
       };
     case "reset":
-      return { ...initial, artifacts: state.artifacts };
+      return { ...initial, artifacts: state.artifacts, health: state.health };
   }
 }
 
@@ -88,6 +93,8 @@ export default function App() {
     api.artifacts()
       .then((artifacts) => dispatch({ type: "artifacts", artifacts }))
       .catch((e) => dispatch({ type: "error", message: `Cannot reach the API: ${e.message}` }));
+    // Best-effort: a missing health endpoint should not blank the page.
+    api.health().then((health) => dispatch({ type: "health", health })).catch(() => {});
   }, []);
 
   async function start(artifact: Artifact) {
@@ -96,7 +103,7 @@ export default function App() {
       const r = await api.start(artifact.id);
       dispatch({
         type: "started", artifact: r.artifact, topicMap: r.topic_map, sessionId: r.session_id,
-        question: r.question, progress: r.progress, result: r.result,
+        spec: r.spec, question: r.question, progress: r.progress, result: r.result,
       });
     } catch (e) {
       dispatch({ type: "error", message: (e as Error).message });
@@ -113,41 +120,78 @@ export default function App() {
     }
   }
 
+  const degraded = state.health && !state.health.provider_ok;
+
   return (
-    <div className="min-h-full">
-      <header className="border-b border-edge">
-        <div className="mx-auto flex max-w-4xl items-baseline justify-between px-6 py-4">
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight">micro-viva</h1>
-            <p className="text-xs text-muted">
-              Artifact-grounded adaptive verification · Gurukul Code VERIFY track
-            </p>
+    <div className="flex min-h-full flex-1 flex-col">
+      <header className="sticky top-0 z-20 border-b border-[var(--color-hairline)] bg-[color-mix(in_srgb,var(--color-ink)_88%,transparent)] backdrop-blur-sm">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-3.5">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              dispatch({ type: "reset" });
+            }}
+            className="group flex items-baseline gap-2.5"
+          >
+            <span className="display text-[19px] text-[var(--color-fg)]">micro-viva</span>
+            <span className="mono hidden text-[10px] tracking-wider text-[var(--color-fg-faint)] uppercase sm:inline">
+              verification engine
+            </span>
+          </a>
+
+          <div className="flex items-center gap-4">
+            {state.health && (
+              <span
+                title={state.health.provider_detail}
+                className="mono hidden items-center gap-1.5 text-[10.5px] tracking-wide text-[var(--color-fg-faint)] sm:inline-flex"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    degraded ? "bg-[var(--color-warn)]" : "bg-[var(--color-ok)]"
+                  }`}
+                />
+                {state.health.provider}
+              </span>
+            )}
+            {state.phase !== "picking" && (
+              <button
+                onClick={() => dispatch({ type: "reset" })}
+                className="mono inline-flex min-h-11 items-center rounded-sm border border-[var(--color-hairline-strong)]
+                           px-3 text-[11px] tracking-wide text-[var(--color-fg-muted)] uppercase
+                           transition-colors duration-200 hover:border-[var(--color-accent-dim)]
+                           hover:text-[var(--color-accent)]"
+              >
+                New viva
+              </button>
+            )}
           </div>
-          {state.phase !== "picking" && (
-            <button
-              onClick={() => dispatch({ type: "reset" })}
-              className="rounded border border-edge px-3 py-1.5 text-xs text-muted
-                         transition hover:border-accent hover:text-accent"
-            >
-              New viva
-            </button>
-          )}
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-8">
+      {degraded && (
+        <div className="border-b border-[color-mix(in_srgb,var(--color-warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-warn)_8%,transparent)]">
+          <p className="mx-auto max-w-5xl px-6 py-2 text-[12.5px] text-[var(--color-warn)]">
+            The model provider is unreachable, so every question will be a template and no answer
+            can be graded.{" "}
+            <span className="mono text-[11.5px] opacity-80">{state.health?.provider_detail}</span>
+          </p>
+        </div>
+      )}
+
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
         {state.error && (
-          <div className="mb-6 rounded border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm">
-            <span className="font-medium text-red-300">Something went wrong.</span>{" "}
-            <span className="text-red-200/80">{state.error}</span>
-            <p className="mt-1 text-xs text-red-200/50">
-              The session state is on the server, so retrying the same action is safe.
+          <div className="mb-8 border border-[color-mix(in_srgb,var(--color-risk)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-risk)_7%,transparent)] px-4 py-3">
+            <p className="text-[14px] text-[var(--color-risk)]">Something went wrong.</p>
+            <p className="mono mt-1 text-[12px] text-[var(--color-fg-muted)]">{state.error}</p>
+            <p className="mt-1.5 text-[12px] text-[var(--color-fg-faint)]">
+              Session state lives on the server, so retrying the same action is safe.
             </p>
           </div>
         )}
 
         {state.phase === "picking" && (
-          <ArtifactPicker artifacts={state.artifacts} busy={state.busy} onStart={start} />
+          <Home artifacts={state.artifacts} busy={state.busy} onStart={start} />
         )}
 
         {state.phase === "viva" && state.artifact && state.question && (
@@ -172,6 +216,13 @@ export default function App() {
           />
         )}
       </main>
+
+      <footer className="border-t border-[var(--color-hairline)]">
+        <p className="mx-auto max-w-5xl px-6 py-5 text-[12px] text-[var(--color-fg-faint)]">
+          Built for the Gurukul Code take-home — VERIFY track. The adaptive policy, the scoring and
+          the claim-matching are pure functions with no access to the model.
+        </p>
+      </footer>
     </div>
   );
 }
