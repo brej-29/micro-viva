@@ -4,7 +4,7 @@ Two tiers, because they answer different questions.
 
 | Tier | What it is | What it answers | Cost |
 |---|---|---|---|
-| **1 — unit tests** | 135 pytest tests against a scripted fake provider | *Do the parts work?* Including the failure paths a real provider will not produce on demand. | free, offline, ~18s |
+| **1 — unit tests** | 171 pytest tests against a scripted fake provider | *Do the parts work?* Including the failure paths a real provider will not produce on demand. | free, offline, ~21s |
 | **2 — scenario runner** | 5 end-to-end scenarios with machine-checkable expectations | *Does the system behave correctly?* | free offline, or one API key for the real-model run |
 
 ```bash

@@ -16,7 +16,8 @@ in prose, the separation is enforced structurally and checked by a test.
 
 | Job | Who does it | Why |
 |---|---|---|
-| Read an artifact and name its technical areas | LLM | Reading intent out of prose is a language task |
+| Read a CV and pull out the examinable projects | LLM | Reading intent out of prose is a language task |
+| Read an artifact and name its technical areas | LLM | Ditto |
 | Decide which area to ask about next, and how hard | **`policy.py`** | Must be reproducible, testable and explainable |
 | Turn that decision into an English question | LLM | Wording is a language task |
 | Judge how good an answer was | LLM | Judging prose against a rubric is a language task |
@@ -74,7 +75,8 @@ policy.
 │                    └──────┬───────────────────────┘                      │
 └───────────────────────────┼──────────────────────────────────────────────┘
                             ▼
-                  Gemini  ·  FakeLLM (offline)
+        Gemini · Groq · Anthropic · FakeLLM (offline)
+        one Protocol, selected by env var, with an ordered fallback chain
 ```
 
 ---
@@ -369,6 +371,6 @@ backend/app/
     gemini.py      provider adapter
     fake.py        scripted + heuristic offline double
     semantic.py    optional alignment tier 3
-tests/             135 tests, all offline
+tests/             171 tests, all offline
 eval/              five scenarios + the runner that checks them
 ```
