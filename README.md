@@ -238,6 +238,37 @@ budgets per session using the per-role telemetry already collected. Detail in
 
 ---
 
+## If this were a real product
+
+Everything above was built to a take-home's constraints, so it's worth saying what I would
+actually do differently with real users and real traffic on it.
+
+The code is the smaller half. What changes is everything around the number. `scoring.py` is
+currently a set of constants I tuned against five scenarios I wrote myself, which is fine for a
+demo and not fine when the output affects whether someone gets hired. I would want a labelled set
+graded by people, agreement measured between those grades and the engine before any of it ships,
+and that check re-run on a schedule, because providers update models underneath you and a score
+that quietly moved by 0.1 is worse than one that broke loudly. Per-model calibration as well,
+since the same five scenarios already produce noticeably different numbers on Gemini, Groq and
+Claude.
+
+Cost and latency stop being annoyances and become product constraints. Two model calls per answer
+at five to fifteen seconds is tolerable for one person trying a demo and is both a bill and a bad
+experience at volume. The analyzer output is identical for the same artifact every time, so that
+caches. The rest goes behind a queue with streaming, and I would put a cost ceiling per session on
+the per-role telemetry that is already being collected. Sessions move to Redis with a TTL and the
+completed records to Postgres, which is a connection-string change rather than a rewrite.
+
+The part I would think hardest about is not technical. A `needs_review` has to reach an actual
+person, and anyone this thing judges needs a way to contest the result and be re-examined by a
+human, because a wrong verification about someone's capability follows them around. CVs are
+personal data, so retention, deletion and where it is stored matter from the first request rather
+than after someone asks. And at real stakes people will try to game it, so I would expect to spend
+serious time on answer provenance and on what the system should do when it suspects an answer was
+written somewhere else, which is a harder problem than any of the ones I solved here.
+
+---
+
 ## How I used AI on this
 
 The brief asks, and it seemed inconsistent to be evasive about it while building a system whose
@@ -287,11 +318,8 @@ every scoring constant against them myself.
    so it was answering a question it had not been asked. The engine was right and my test was
    wrong. Full write-up in [evaluation.md](evaluation.md); all seven have regression tests now.
 
-The pattern across all of them: AI-assisted code was fast and structurally plausible, and its
-failures were the ones that look correct and only surface when something real pushes back. The
-offline tests I wrote with it passed the whole time.
-
-The general pattern: AI was fast at producing plausible structure, and the errors it introduced
-were the ones that look right and are wrong in a way only a real transcript or a deliberate test
-exposes. The parts I would not delegate are the ones where a subtle error produces a confident
-wrong answer about a person.
+The pattern across all of them: AI-assisted code was fast and structurally plausible, and the
+errors it introduced were the ones that look right and are wrong in a way only a real transcript
+or a deliberate test exposes. The offline tests I wrote with it passed the whole time. The parts
+I would not delegate are the ones where a subtle error produces a confident wrong answer about a
+person.
