@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "micro-viva"
+dynamic = ["version"]
+description = "An oral exam on your own code, with the answer key proven by running it."
+readme = "README.md"
+requires-python = ">=3.11"
+keywords = ["code comprehension", "mutation testing", "pytest", "code review", "learning"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Education",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = ["fastapi>=0.115", "uvicorn>=0.30", "pytest>=7.4"]
+
+[project.scripts]
+micro-viva = "microviva.cli:main"
+
+[project.urls]
+Repository = "https://github.com/brej-29/micro-viva"
+
+[dependency-groups]
+dev = ["httpx>=0.27", "mypy>=1.13", "ruff>=0.8"]
+
+[tool.hatch.version]
+path = "src/microviva/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/microviva"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["src/microviva/demo"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF"]
+ignore = ["RUF012", "SIM105", "B905", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/microviva/payload/*" = ["UP", "B010"]   # runs in the target project's Python, 3.9 and up
+
+[tool.mypy]
+files = ["src/microviva"]
+exclude = ["src/microviva/demo", "src/microviva/payload"]
