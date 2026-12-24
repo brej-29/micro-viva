@@ -1,0 +1,11 @@
+# What the corpus projects' own tests import.
+freezegun
+hypothesis
+pretend
+pytest-mock
+pyyaml
+sqlalchemy
+text-unidecode
+tomli_w
+typing_extensions
+wcwidth
