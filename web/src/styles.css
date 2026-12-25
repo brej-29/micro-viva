@@ -461,10 +461,6 @@ label.line:has(:focus-visible) {
 .fix {
   color: var(--red);
 }
-.was {
-  font: italic 400 0.875rem var(--sans);
-  margin-left: 1.5rem;
-}
 
 /* ---- choices ---- */
 .choices {

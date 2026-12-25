@@ -298,12 +298,13 @@ class GitHub:
         r = http.get(self.API + path)
         if r.status_code == 404:
             raise ImportProblem(_MISSING)
-        if r.status_code in (403, 429):
+        if r.status_code == 429 or r.headers.get("x-ratelimit-remaining") == "0":
             raise ImportProblem(
                 "GitHub's request limit for this server is used up for now. "
                 "Try again later, or upload a zip instead."
             )
-        r.raise_for_status()
+        if r.status_code != 200:
+            raise ImportProblem(_refused(r.status_code))
         return r.json()
 
     def _changed(self, http: httpx.Client, ref: GitHubRef) -> dict[str, set[int]]:
@@ -327,7 +328,8 @@ class GitHub:
         with http.stream("GET", f"{self.ARCHIVE}/{ref.owner}/{ref.repo}/zip/{target}") as r:
             if r.status_code == 404:
                 raise ImportProblem(_MISSING)
-            r.raise_for_status()
+            if r.status_code != 200:
+                raise ImportProblem(_refused(r.status_code))
             for chunk in r.iter_bytes():
                 size += len(chunk)
                 if size > cap:
@@ -337,6 +339,14 @@ class GitHub:
                     )
                 chunks.append(chunk)
         return b"".join(chunks)
+
+
+def _refused(status: int) -> str:
+    if status >= 500:
+        return "GitHub could not be reached. Try again in a minute."
+    if status in (301, 302, 307, 308):
+        return "That repository has moved. Open it on GitHub and paste its new address."
+    return f"GitHub did not allow that request (status {status}). Upload a zip instead."
 
 
 _MISSING = (

@@ -43,7 +43,7 @@ function TryOne() {
             <p>
               <strong>{picked === CHANGED ? "Right. " : `Not line ${picked}. `}</strong>
               This limits how often someone can call a server. As shown, it throws away recent
-              visits and keeps the old ones, so the limit never holds.
+              visits and keeps the old ones, so a burst of calls is never stopped.
             </p>
             <p>With your own code, the original line is the one you shipped.</p>
           </div>

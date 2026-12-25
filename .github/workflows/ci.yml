@@ -1,0 +1,58 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check . && ruff format --check .
+      - run: mypy
+      - run: pytest -q -n auto
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t microviva .
+      - name: The container starts, serves the page and can sit a viva
+        run: |
+          docker run -d --name mv -p 8000:8000 microviva
+          timeout 40 sh -c 'until curl -sf localhost:8000/api/health; do sleep 1; done'
+          curl -sf localhost:8000/ | grep -q micro-viva
+          id=$(curl -sf localhost:8000/api/about | jq -r .sample.id)
+          curl -sf localhost:8000/api/vivas -H 'content-type: application/json' \
+            -d "{\"snapshot_id\":\"$id\",\"questions\":6}" | jq -e .id
+      - if: failure()
+        run: docker logs mv

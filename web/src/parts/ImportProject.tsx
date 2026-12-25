@@ -6,7 +6,9 @@ import { Problem, useAbout, useAction } from "./common";
 export function ImportProject({ onDone }: { onDone: (s: Snapshot) => void }) {
   const about = useAbout().data;
   const { busy, error, run, setError } = useAction();
-  const [url, setUrl] = useState("");
+  // A link such as /?repo=https://github.com/you/project/pull/7 arrives filled in, which is what
+  // makes it useful in a pull request template. It is never sent without a click.
+  const [url, setUrl] = useState(() => new URLSearchParams(location.search).get("repo") ?? "");
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 

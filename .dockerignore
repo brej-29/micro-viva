@@ -1,7 +1,9 @@
-.venv
-frontend
-PLANNING
-data
-__pycache__
-.pytest_cache
-*.sqlite
+# Only what the image needs.
+*
+!pyproject.toml
+!README.md
+!microviva
+!web
+**/__pycache__
+web/node_modules
+web/dist

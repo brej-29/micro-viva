@@ -70,8 +70,8 @@ export function Listing(p: Props) {
                   </span>
                   {p.original && (
                     <span className="fix">
+                      <span className="hidden">Originally: </span>
                       {`\n${" ".repeat(indent)}${p.original}`}
-                      <span className="was">original</span>
                     </span>
                   )}
                 </>
