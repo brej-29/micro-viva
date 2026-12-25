@@ -327,41 +327,70 @@ def _balanced_options(
     return None
 
 
+def _without_comments(code: CodeMap, unit: Unit) -> list[str]:
+    """The unit's rows with comments and docstrings blanked. Those often say the name outright."""
+    rows = [r.encode("utf-8") for r in code.code(unit)]
+    for node in languages.walk(code.tree(unit.path).root_node):
+        first, last = node.start_point[0], node.end_point[0]
+        if last < unit.start - 1 or first > unit.end - 1:
+            continue
+        docstring = (
+            node.type == "string"
+            and node.parent is not None
+            and node.parent.type == "expression_statement"
+        )
+        if "comment" not in node.type and not docstring:
+            continue
+        for row in range(max(first, unit.start - 1), min(last, unit.end - 1) + 1):
+            at = row - (unit.start - 1)
+            left = node.start_point[1] if row == first else 0
+            right = node.end_point[1] if row == last else len(rows[at])
+            rows[at] = rows[at][:left] + b" " * (right - left) + rows[at][right:]
+    return [r.decode("utf-8", "replace").rstrip() for r in rows]
+
+
+_WORD = re.compile(r"[A-Z]?[a-z]{3,}|[A-Z]{3,}")
+
+
+def _words(text: str) -> set[str]:
+    return {w.lower() for w in _WORD.findall(text)}
+
+
 def _name_it(code: CodeMap, unit: Unit, rng: random.Random) -> Item | None:
     if not _shows_well(unit) or not _is_name_worth_asking(unit):
         return None
     if len(code.defined[unit.name]) != 1:
         return None
-    others = [
-        u
-        for u in code.units
-        if u.name != unit.name and _is_name_worth_asking(u) and not u.overlaps(unit)
-    ]
-    # Neighbours make better wrong answers than strangers do.
-    near = [u for u in others if u.path == unit.path]
-    far = [u for u in others if u.path != unit.path]
-    rng.shuffle(near)
-    rng.shuffle(far)
-    wrong: list[str] = []
-    for u in near + far:
-        if u.name not in wrong:
-            wrong.append(u.name)
-        if len(wrong) == 3:
-            break
-    if len(wrong) < 3:
-        return None
+    body = "\n".join(_without_comments(code, unit))
     mask = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(unit.name)}(?![A-Za-z0-9_])")
-    shown = [mask.sub("▒▒▒▒▒▒", row) for row in _dedent(code.code(unit))]
+    body = mask.sub("▒▒▒▒▒▒", body)
+    said = _words(body)
+    # A wrong name is tempting when the body talks about the same things. One that appears in
+    # the body as it stands is ruled out at a glance, so it is no use.
+    mentioned = set(re.findall(r"[A-Za-z_$][\w$]*", body))
+    pull = {
+        u.name: len(_words(u.name) & said) + (0.5 if u.path == unit.path else 0.0)
+        for u in code.units
+        if u.name != unit.name
+        and u.name not in mentioned
+        and _is_name_worth_asking(u)
+        and not u.overlaps(unit)
+    }
+    if len(pull) < 3:
+        return None
+    names = sorted(pull)
+    rng.shuffle(names)
+    wrong = sorted(names, key=lambda n: -pull[n])[:3]
     choices, answer = _shuffled(unit.name, wrong, rng)
     return _item(
         code,
         unit,
         "name_it",
-        prompt="The name of this function is hidden. Which one is it?",
+        prompt="The name of this function is hidden, and so are any comments. Which one is it?",
         difficulty=BASE_DIFFICULTY["name_it"],
         guess=0.25,
         answer=answer,
-        code=shown,
+        code=_dedent(body.split("\n")),
         code_start=unit.start,
         choices=choices,
         explanation=f"This is `{unit.qualname}`, at {unit.path} line {unit.start}.",

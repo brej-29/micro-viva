@@ -106,6 +106,14 @@ def test_the_server_keeps_the_time(client, svc, clock):
     assert m["timed_out"] and not m["correct"]
 
 
+def test_an_empty_answer_at_the_buzzer_is_out_of_time(client, clock):
+    id = start(client, seconds=60)
+    client.post(f"/api/vivas/{id}/next")
+    clock.t += 60.1  # what the page sends when its own clock reaches zero
+    m = client.post(f"/api/vivas/{id}/answer", json={"number": 1, "choice": None}).json()["marked"]
+    assert m["timed_out"]
+
+
 def test_many_people_at_once(client, svc):
     """The version this replaced returned 500s and lost sessions under exactly this load."""
 

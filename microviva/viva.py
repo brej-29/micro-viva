@@ -115,7 +115,9 @@ class Viva:
             return turn
         item = next(i for i in pool if i.id == turn.item_id)
         turn.answered_at = now
-        turn.timed_out = bool(self.seconds) and now - turn.shown_at > self.seconds + GRACE_S
+        # An empty answer sent as the clock ran out is the page giving up, not "I don't know".
+        allowed = self.seconds if choice is None else self.seconds + GRACE_S
+        turn.timed_out = bool(self.seconds) and now - turn.shown_at > allowed
         turn.choice = choice
         turn.correct = choice == item.answer and not turn.timed_out
         return turn

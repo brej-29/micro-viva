@@ -140,6 +140,7 @@ def limited(what: str, per_hour: int | None = None):
 api = APIRouter(prefix="/api")
 
 
+@api.head("/health", include_in_schema=False)
 @api.get("/health")
 def health(svc: Svc) -> dict[str, str]:
     svc.snapshot(svc.sample_id)  # proves the database answers
@@ -331,6 +332,7 @@ def _serve_web(app: FastAPI, settings: Settings) -> None:
     dist = settings.web_dist.resolve()
     index = dist / "index.html"
 
+    @app.head("/{path:path}", include_in_schema=False)
     @app.get("/{path:path}", include_in_schema=False)
     def web(path: str):
         if path.startswith("api/") or path == "api":

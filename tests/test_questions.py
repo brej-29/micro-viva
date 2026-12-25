@@ -173,3 +173,25 @@ def test_type_arguments_are_never_edited():
     for unit in code.units:
         for e in questions.mutate.edits(code, unit):
             assert e.line != unit.start
+
+
+def test_name_it_hides_comments_and_docstrings():
+    tangled = '''
+def alpha_step(x):
+    """Alpha step, obviously."""
+    # alpha step again
+    total = x + 1  # step
+    label = "kept"
+    if total > 3:
+        return label
+    return total
+'''
+    others = "\n".join(
+        f"def other_{w}(x):\n    return x\n" for w in ("one", "two", "three", "four")
+    )
+    code = codemap.build(Source("t", {"a.py": tangled + others}))
+    unit = next(u for u in code.units if u.name == "alpha_step")
+    shown = "\n".join(questions._without_comments(code, unit))
+    assert "obviously" not in shown and "again" not in shown and "# step" not in shown
+    assert '"kept"' in shown and "total = x + 1" in shown
+    assert len(shown.split("\n")) == unit.lines
