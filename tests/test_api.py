@@ -269,6 +269,27 @@ def test_correcting_the_document_is_not_a_mistake(client, fake, upload):
     assert all(not r["mistakes"] for r in turn["rounds"])
 
 
+def test_words_that_make_a_key_point_are_not_also_a_mistake(client, fake, upload):
+    right = "The real cut was 38%, from 9.4 hours to 5.8."
+    clash = {
+        "quote": "The real cut was 38%",
+        "passage": 1,
+        "source": "Average first reply (hours): 5.8",
+        "why": "It is an average.",
+    }
+    wrong = {**clash, "quote": "We tested every queue"}
+    fake.replies["judge"] = {
+        "points": [{"point": 1, "said": "covered", "quote": right}],
+        "mistakes": [clash, wrong],
+        "comment": "",
+        "follow_up": "",
+    }
+    id = start(client, upload()["id"], count=1)
+    say(client, id, 0, 1, f"{right} We tested every queue.")
+    turn = say(client, id, 0, 2, "I do not know.").json()["turn"]
+    assert [m["said"] for m in turn["rounds"][0]["mistakes"]] == ["We tested every queue."]
+
+
 def test_weak_questions_can_be_practised_alone(client, upload):
     b = upload()["id"]
     id = start(client, b, only=[2, 2, 99])

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from . import rules
 from .claims import numbered
 from .model import Model, material
+from .numbers import compare
 from .reading import Passage
 from .text import locate
 
@@ -61,7 +62,9 @@ and copy the words that do so. Repeating the claim more confidently is not an an
 mistakes: statements in the last answer that a passage below contradicts. Leave this empty unless \
 a passage clearly says something different. Being vague or incomplete is not a mistake.
 
-comment: speak to them as "you". Be specific and kind, and do not praise for the sake of it.
+comment: speak to them as "you". Be specific and kind, and do not praise for the sake of it. If \
+every point is covered, say what worked and stop: do not look for something to fault. They cannot \
+see this list of points, so never mention its numbers.
 
 follow_up: one short question the reader would ask next about the weakest part, in their voice.
 
@@ -96,17 +99,26 @@ def judge(
     )
     said = [_Text(answer)]
     states = [rules.MISSED] * len(question["points"])
+    right: list[str] = []
     for h in got.points:
         if 0 < h.point <= len(states) and h.said != rules.MISSED:
             # Credit needs the person's own words behind it. Without them it is a hint at best.
-            real = locate(h.quote, said) is not None or len(answer) < 40
-            states[h.point - 1] = h.said if real else rules.HINTED
+            at = locate(h.quote, said)
+            states[h.point - 1] = h.said if at or len(answer) < 40 else rules.HINTED
+            if at and h.said == rules.COVERED:
+                right.append(at.text)
     proof = [p for p in passages if p.file != in_doubt]
+    known = "\n".join(p.text for p in proof)
+
+    def credited(words: str) -> bool:
+        return any(words in r or r in words for r in right)
+
+    # Words that make a key point, with figures that hold up, are not also a mistake.
     mistakes = []
     for m in got.mistakes[:3]:
         mine = locate(m.quote, said)
         theirs = locate(m.source, proof)
-        if mine and theirs:
+        if mine and theirs and not (credited(mine.text) and not compare(mine.text, known)[0]):
             p = proof[theirs.index]
             mistakes.append(
                 {
