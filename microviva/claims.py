@@ -187,6 +187,7 @@ def settle(claim: str, a: Checked | None, shown: list[Passage]) -> dict[str, Any
     if a is None or a.verdict == "absent":
         return {"verdict": rules.ABSENT, "reason": "", "evidence": [], "numbers": []}
     evidence: list[dict[str, str]] = []
+    cited: list[Passage] = []
     for q in a.quotes[:4]:
         # Look where the model pointed first, then anywhere it was shown.
         first = [shown[q.passage - 1]] if 0 < q.passage <= len(shown) else []
@@ -194,11 +195,16 @@ def settle(claim: str, a: Checked | None, shown: list[Passage]) -> dict[str, Any
             at = locate(q.quote, place)
             if at:
                 p = place[at.index]
+                cited.append(p)
                 if all(at.text != e["quote"] for e in evidence):
                     evidence.append({"file": p.file, "where": p.where, "quote": at.text})
                 break
     quotes = "\n".join(e["quote"] for e in evidence)
-    missing, derived = compare(claim, quotes, "\n".join(p.text for p in shown))
+    missing, derived = compare(claim, quotes, "\n".join(p.text for p in cited))
+    # A figure must stand in the passage that was cited. Small counts written as words ("two
+    # queues") are often spread over several, so for those anywhere the model looked will do.
+    anywhere, _ = compare(claim, quotes, "\n".join(p.text for p in shown))
+    missing = [m for m in missing if not m.isalpha() or m in anywhere]
     verdict = rules.verdict(a.verdict, len(evidence), missing)
     notes = derived
     if verdict == rules.PARTLY and missing:

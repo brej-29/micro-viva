@@ -93,9 +93,9 @@ def cases(papers: list[dict], per_paper: int, seed: int = 3) -> list[dict]:
     return out
 
 
-def run(model: Model, limit: int, per_paper: int, parallel: int) -> None:
-    papers = json.loads((DATA / "papers.json").read_text())[:limit]
-    done = load("checked.json")
+def run(model: Model, name: str, limit: int, per_paper: int, parallel: int) -> None:
+    papers = json.loads((DATA / f"papers{name}.json").read_text())[:limit]
+    done = load(f"checked{name}.json")
     lock = threading.Lock()
     groups: dict[int, list[dict]] = {}
     for c in cases(papers, per_paper):
@@ -117,15 +117,15 @@ def run(model: Model, limit: int, per_paper: int, parallel: int) -> None:
                         "reply": reply,  # kept, so changes to the checks can be scored again
                         "shown": [p.to_dict() for p in shown],
                     }
-                save("checked.json", done)
+                save(f"checked{name}.json", done)
                 print(len(done), flush=True)
 
     with ThreadPoolExecutor(parallel) as pool:
         list(pool.map(one, groups))
 
 
-def report() -> None:
-    rows = list(load("checked.json").values())
+def report(name: str) -> None:
+    rows = list(load(f"checked{name}.json").values())
     print(f"{len(rows)} claims checked by {rows[0]['model']}")
     print(f"{'':14}{'n':>4}{'model alone':>14}{'with checks':>14}   called into question")
     for kind in ("true", "number", "direction", "other paper"):
@@ -144,13 +144,14 @@ def report() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("step", choices=["run", "report"])
+    ap.add_argument("--set", default="", help="-new for data/papers-new.json, and so on")
     ap.add_argument("--papers", type=int, default=32)
     ap.add_argument("--per-paper", type=int, default=5)
     args = ap.parse_args()
     if args.step == "report":
-        return report()
+        return report(args.set)
     settings = Settings()
-    run(Model(settings), args.papers, args.per_paper, settings.model_parallel)
+    run(Model(settings), args.set, args.papers, args.per_paper, settings.model_parallel)
 
 
 if __name__ == "__main__":

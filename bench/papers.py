@@ -5,7 +5,7 @@ and every review. PubMed Central keeps the first version, the one the reviewers 
 the text has been changed yet to answer them. All of it is CC BY. Source of the files: the PMC Open
 Access Subset of the US National Library of Medicine.
 
-    python -m bench.papers --want 10
+    python -m bench.papers
 """
 
 from __future__ import annotations
@@ -79,9 +79,10 @@ def parse(id: int, xml: bytes) -> dict | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--want", type=int, default=10)
+    ap.add_argument("--want", type=int, default=40)
     ap.add_argument("--seed", type=int, default=5)
-    ap.add_argument("--look", type=int, default=30_000, help="how many random ids to try")
+    ap.add_argument("--look", type=int, default=110_000, help="how many random ids to try")
+    ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
     ids = random.Random(args.seed).sample(range(9_800_000, 12_600_000), args.look)
 
@@ -103,8 +104,8 @@ def main() -> None:
         for paper in pool.map(look, ids):  # in the order drawn, so nothing is hand-picked
             if paper and len(papers) < args.want:
                 papers.append(paper)
-    OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps(papers, ensure_ascii=False, indent=1))
+    args.out.parent.mkdir(exist_ok=True)
+    args.out.write_text(json.dumps(papers, ensure_ascii=False, indent=1))
     for p in papers:
         print(p["id"], len(p["text"]), [r["verdict"] for r in p["reviews"]], p["title"][:90])
 

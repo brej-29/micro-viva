@@ -60,17 +60,17 @@ class FakeModel:
         out = []
         for n, claim in re.findall(r"^Claim (\d+): (.+)$", prompt, re.M):
             if "62%" in claim:
-                got = ("contradicted", "Average first reply (hours): 5.8")
+                got = ("contradicted", ["Average first reply (hours): 5.8"])
             elif "18%" in claim:
-                got = ("supported", "Passed to second agent: 11%")
+                got = ("supported", ["Passed to second agent: 18%", "Passed to second agent: 11%"])
             else:
-                got = ("supported", "Complaints fell every single week.")  # invented
+                got = ("supported", ["Complaints fell every single week."])  # invented
             out.append(
                 {
                     "claim": int(n),
                     "reason": "A reason.",
                     "verdict": got[0],
-                    "quotes": [{"passage": 1, "quote": got[1]}],
+                    "quotes": [{"passage": 1, "quote": q} for q in got[1]],
                 }
             )
         return {"checks": out}

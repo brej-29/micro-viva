@@ -51,6 +51,21 @@ def test_claims_come_back_checked_with_real_evidence(upload):
     assert (invented["verdict"], invented["evidence"]) == ("absent", [])
 
 
+def test_a_figure_must_stand_in_the_passage_that_was_cited():
+    from microviva.claims import Checked, Quoted, settle
+    from microviva.reading import Passage
+
+    shown = [Passage("a", "1", "35 patients had the disease."), Passage("a", "2", "24 did not.")]
+    reply = Checked(
+        claim=1,
+        reason="",
+        verdict="supported",
+        quotes=[Quoted(passage=1, quote="35 patients had the disease")],
+    )
+    assert settle("24 patients had the disease.", reply, shown)["verdict"] == "partly"
+    assert settle("35 patients had the disease.", reply, shown)["verdict"] == "backed"
+
+
 def test_without_sources_nothing_is_called_wrong(client, fake):
     text = (HELP_DESK / "proposal.md").read_text()
     r = client.post(
