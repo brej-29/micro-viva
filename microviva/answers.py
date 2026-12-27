@@ -74,7 +74,10 @@ def judge(
     exchanges: Sequence[tuple[str, str]],  # (what was asked, what was answered), last one new
     passages: Sequence[Passage],
     reader: str,
+    in_doubt: str = "",
 ) -> dict[str, Any]:
+    """`in_doubt` names a file that cannot prove anyone wrong: the document being questioned,
+    when there are sources to hold it to. Correcting it out loud is not a mistake."""
     answer = exchanges[-1][1]
     got = model.ask(
         _JUDGE.format(
@@ -98,22 +101,20 @@ def judge(
             # Credit needs the person's own words behind it. Without them it is a hint at best.
             real = locate(h.quote, said) is not None or len(answer) < 40
             states[h.point - 1] = h.said if real else rules.HINTED
+    proof = [p for p in passages if p.file != in_doubt]
     mistakes = []
     for m in got.mistakes[:3]:
         mine = locate(m.quote, said)
-        first = [passages[m.passage - 1]] if 0 < m.passage <= len(passages) else []
-        for place in (first, passages):
-            theirs = locate(m.source, place)
-            if mine and theirs:
-                p = place[theirs.index]
-                mistakes.append(
-                    {
-                        "said": mine.text,
-                        "why": m.why.strip(),
-                        "evidence": {"file": p.file, "where": p.where, "quote": theirs.text},
-                    }
-                )
-                break
+        theirs = locate(m.source, proof)
+        if mine and theirs:
+            p = proof[theirs.index]
+            mistakes.append(
+                {
+                    "said": mine.text,
+                    "why": m.why.strip(),
+                    "evidence": {"file": p.file, "where": p.where, "quote": theirs.text},
+                }
+            )
     return {
         "points": states,
         "mistakes": mistakes,

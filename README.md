@@ -78,8 +78,6 @@ without it:
 `rules.py`, `numbers.py` and `text.py` cannot import the model, the network or a clock, and
 [a test](tests/test_boundaries.py) fails if they ever do.
 
-RESULTS_HERE
-
 ## Limits
 
 - It checks a document against the files you give it, not against the world. If the source is wrong,

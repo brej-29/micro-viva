@@ -233,6 +233,27 @@ def test_a_real_mistake_is_shown_with_its_proof(client, fake, upload):
     assert turn["rounds"][0]["mistakes"][0]["evidence"]["quote"] == "Agent hours saved: 58"
 
 
+def test_correcting_the_document_is_not_a_mistake(client, fake, upload):
+    right = "The real cut was 38%, from 9.4 hours to 5.8."
+    fake.replies["judge"] = {
+        "points": [{"point": 1, "said": "covered", "quote": right}],
+        "mistakes": [
+            {
+                "quote": "The real cut was 38%",
+                "passage": 1,
+                "source": "It cut the average first reply time by 62%.",
+                "why": "The document says 62%.",
+            }
+        ],
+        "comment": "",
+        "follow_up": "",
+    }
+    id = start(client, upload()["id"], count=1)
+    say(client, id, 0, 1, right)
+    turn = say(client, id, 0, 2, right).json()["turn"]
+    assert all(not r["mistakes"] for r in turn["rounds"])
+
+
 def test_weak_questions_can_be_practised_alone(client, upload):
     b = upload()["id"]
     id = start(client, b, only=[2, 2, 99])

@@ -178,6 +178,7 @@ evidence for that claim.
 {passages}"""
 
 # When the model has nothing honest to offer.
+_OPEN = "Say what you know about this, and what you still have to find out"
 _NO_ANSWER = "I cannot show you that yet. I will find where it comes from and get back to you."
 
 
@@ -251,7 +252,7 @@ def _prepare_batch(
             if not _circular(point, claim, document=passages[0].file)
         ]
         if not points:
-            what = f"Show where this comes from: {claim['text']}" if claim else q["why"]
+            what = f"Show where this comes from: {claim['text']}" if claim else _OPEN
             points = [{"text": what, "evidence": None}]
         out.append(
             {

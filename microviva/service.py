@@ -280,6 +280,7 @@ class Service:
                 [*((x["asked"], x["said"]) for x in turn["rounds"]), (asked, text)],
                 [everything[i] for i in q["passages"] if i < len(everything)],
                 self._reader(b),
+                in_doubt=document[0].file if sources else "",
             )
         else:
             heard = {"points": [rules.MISSED] * len(q["points"]), "mistakes": [], "comment": "",
