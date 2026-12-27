@@ -3,8 +3,8 @@
 **Be ready for the questions.**
 
 Upload the report, proposal or deck you have to stand behind, and the files it is based on. micro-viva
-checks what your document claims against those files. Then it asks you what your manager, client,
-investor or examiner will ask, before they do.
+checks what your document claims against those files. Then it questions you the way a manager, client,
+investor or examiner would, before they do.
 
 ![A checked proposal. One claim, a 62% cut in reply time, is highlighted in pink because the pilot results show 38%.](docs/img/claims.png)
 
@@ -98,10 +98,26 @@ The arithmetic is what catches wrong numbers. It cannot help with a reversed mea
 still get through. These papers were set aside until the checks were finished: an earlier set of 114
 claims was used to improve them.
 
-**Does it ask what real reviewers asked?** Not better than a plain prompt, so far. On 12 published papers
-with 134 points made by their real reviewers, micro-viva's ten questions raised 22% of the points. The
-same model simply asked for ten hard questions raised 28%, in questions twice as long. How questions are
-chosen has been changed since, and that has not been measured yet.
+**Does it ask what real reviewers asked?** There is no sign that it does so better than a plain prompt.
+Ten questions from micro-viva were compared with the points real reviewers made about the same published
+papers. The same model was also simply asked for ten hard questions. A second model did the matching
+without knowing which questions came from where.
+
+| Points raised | First 12 papers (134 points) | 12 other papers (131 points), after changing how questions are chosen |
+| --- | --- | --- |
+| micro-viva | 22% | 15% |
+| Plain prompt | 28% | 30% |
+| Plain prompt, asked to keep questions short | not tested | 15% |
+| micro-viva's questions about a different paper | 1% | 2% |
+
+The plain prompt was ahead both times, by more than chance would explain. Its questions were also more
+than twice as long. Asked for short ones, it did no better than micro-viva. The change to how questions
+are chosen did not show a gain.
+
+Take the percentages as rough upper limits. Of 24 matches from the second test picked at random and read
+by hand, only about 4 clearly raised the reviewer's point. The rest were about the same topic. In both
+tests micro-viva had only the paper, without the files behind it, so questions about claims its files
+contradict were not part of this.
 
 **Does it tell a good answer from a bad one?** Sixteen answers to questions from the example, written for
 this test: good, vague, wrong, or just the claim again. 15 of 16 got the result they should. The
