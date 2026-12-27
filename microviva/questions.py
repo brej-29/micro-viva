@@ -159,20 +159,26 @@ class Preparations(BaseModel):
     prepared: list[Prepared]
 
 
-_PREPARE = """Someone will be asked the questions below about their document. For each question, \
+_PREPARE = """Someone will be asked the questions below about a document they wrote. For each question, \
 work out from the passages what a good answer must say.
 
-- points: two or three separate things that answer the question directly. If the passages do not \
-hold something the question needs, make it a point anyway, with passage 0 and no quote, and word it \
-as what the person has to find out or admit.
-- answer: what they could say aloud, in the first person, using only the passages. If a passage \
-shows the document is wrong, the answer says so and gives the right figure. If the passages do not \
-settle it, the answer says plainly that it is not known yet and what they will do about it. Never \
+- points: one to three separate things that answer the question itself. Do not add facts that are \
+merely related. Quote the passage that shows each one. If the passages do not answer the question, \
+give one point, with passage 0 and no quote, saying what the person has to find out or admit.
+- answer: what the person could say aloud to the reader, two to four sentences, as "I" or "we". \
+Never "the document states". If a passage shows the document is wrong, say so and give the right \
+figure. If the passages do not settle it, say that it is not known yet and how to find out. Never \
 invent a fact, a figure or a source.
+
+The document cannot prove itself. A sentence from it that makes the claim being questioned is not \
+evidence for that claim.
 
 {questions}
 
 {passages}"""
+
+# When the model has nothing honest to offer.
+_NO_ANSWER = "I cannot show you that yet. I will find where it comes from and get back to you."
 
 
 def prepare(
@@ -225,8 +231,7 @@ def _prepare_batch(
     for n, q in enumerate(batch, 1):
         lines.append(f"Question {n}: {q['text']}")
         if q["claim"] is not None:
-            c = claims[q["claim"]]
-            lines.append(f"  It is about this claim: {c['text']} ({_FOUND[c['verdict']]})")
+            lines.append(f"  It is about this claim: {describe([claims[q['claim']]])[3:]}")
     places = [passages[i] for i in shown]
     got = model.ask(
         _PREPARE.format(
@@ -239,14 +244,20 @@ def _prepare_batch(
     out = []
     for n, q in enumerate(batch, 1):
         p = by_number.get(n)
-        points = [_ground(point, places) for point in (p.points[:4] if p else [])]
+        claim = claims[q["claim"]] if q["claim"] is not None else None
+        points = [
+            point
+            for point in (_ground(x, places) for x in (p.points[:4] if p else []))
+            if not _circular(point, claim, document=passages[0].file)
+        ]
         if not points:
-            points = [{"text": f"Answer the worry behind it: {q['why']}", "evidence": None}]
+            what = f"Show where this comes from: {claim['text']}" if claim else q["why"]
+            points = [{"text": what, "evidence": None}]
         out.append(
             {
                 **q,
                 "points": points,
-                "answer": _only_known_numbers(p.answer, places) if p else "",
+                "answer": _honest(p.answer if p else "", claim, places),
                 "passages": wanted[n - 1],
             }
         )
@@ -266,7 +277,23 @@ def _ground(point: Point, places: Sequence[Passage]) -> dict[str, Any]:
     return {"text": point.text.strip(), "evidence": evidence}
 
 
-def _only_known_numbers(answer: str, places: Sequence[Passage]) -> str:
-    """Drop any sentence of a suggested answer with a figure that is not in the files."""
+def _circular(point: dict[str, Any], claim: dict[str, Any] | None, document: str) -> bool:
+    """Does it offer the shaky claim itself as the proof of the claim?"""
+    e = point["evidence"]
+    if e and e["file"] != document:
+        return False
+    return _restates(e["quote"] if e else point["text"], claim)
+
+
+def _restates(text: str, claim: dict[str, Any] | None) -> bool:
+    """Is this just the claim again? Saying it twice does not make it true."""
+    if claim is None or claim["verdict"] == rules.BACKED:
+        return False
+    return similar(text, claim["text"]) > 0.75 and not compare(text, claim["text"])[0]
+
+
+def _honest(answer: str, claim: dict[str, Any] | None, places: Sequence[Passage]) -> str:
+    """A suggested answer without figures that are in no file, or the shaky claim repeated."""
     known = "\n".join(p.text for p in places)
-    return " ".join(s for s in sentences(answer) if not compare(s, known)[0])
+    kept = [s for s in sentences(answer) if not compare(s, known)[0] and not _restates(s, claim)]
+    return " ".join(kept) or _NO_ANSWER

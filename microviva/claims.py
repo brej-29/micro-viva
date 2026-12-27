@@ -167,25 +167,23 @@ def check(
 def _check_batch(
     model: Model, batch: list[dict[str, Any]], sources: Sequence[Passage], search: Search
 ) -> list[dict[str, Any]]:
-    shown = list(dict.fromkeys(i for c in batch for i in search.top(c["text"], PER_CLAIM)))
-    answers: dict[int, Checked] = {}
-    if shown:
-        got = model.ask(
-            _CHECK.format(
-                claims="\n".join(f"Claim {n}: {c['text']}" for n, c in enumerate(batch, 1)),
-                passages=numbered([sources[i] for i in shown]),
-            ),
-            Checks,
-        )
-        answers = {a.claim: a for a in got.checks}
-    out = []
-    for n, claim in enumerate(batch, 1):
-        a = answers.get(n)
-        out.append({**claim, **_settle(claim["text"], a, [sources[i] for i in shown])})
-    return out
+    shown, answers = ask(model, [c["text"] for c in batch], sources, search)
+    return [{**c, **settle(c["text"], answers.get(n), shown)} for n, c in enumerate(batch, 1)]
 
 
-def _settle(claim: str, a: Checked | None, shown: list[Passage]) -> dict[str, Any]:
+def ask(
+    model: Model, claims: list[str], sources: Sequence[Passage], search: Search
+) -> tuple[list[Passage], dict[int, Checked]]:
+    """What the model makes of a few claims, by number, and the passages it was shown."""
+    shown = [sources[i] for i in dict.fromkeys(i for c in claims for i in search.top(c, PER_CLAIM))]
+    if not shown:
+        return [], {}
+    listed = "\n".join(f"Claim {n}: {c}" for n, c in enumerate(claims, 1))
+    got = model.ask(_CHECK.format(claims=listed, passages=numbered(shown)), Checks)
+    return shown, {a.claim: a for a in got.checks}
+
+
+def settle(claim: str, a: Checked | None, shown: list[Passage]) -> dict[str, Any]:
     if a is None or a.verdict == "absent":
         return {"verdict": rules.ABSENT, "reason": "", "evidence": [], "numbers": []}
     evidence: list[dict[str, str]] = []

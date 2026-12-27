@@ -69,6 +69,37 @@ def test_a_suggested_answer_loses_figures_that_are_in_no_file(client, upload):
     assert turn["answer"] == "It went from 9.4 to 5.8 hours. I will check."
 
 
+def test_the_document_is_not_proof_of_its_own_claim(client, fake, upload):
+    own = "It cut the average first reply time by 62%."
+    fake.replies["prepare"] = {
+        "prepared": [
+            {
+                "question": 1,
+                "points": [{"text": "The pilot cut it by 62%", "passage": 0, "quote": own}],
+                "answer": "The pilot cut the average first reply time by 62%.",
+            }
+        ]
+    }
+    id = start(client, upload()["id"], count=1)
+    turn = say(client, id, 0, 1, None).json()["turn"]
+    assert turn["points"] == [
+        {"text": f"Show where this comes from: {own}", "evidence": None, "said": "missed"}
+    ]
+    assert turn["answer"].startswith("I cannot show you that yet.")
+
+
+def test_a_source_that_agrees_with_a_shaky_claim_still_counts():
+    from microviva.questions import _circular
+
+    claim = {"text": "Costs fell by 12%.", "verdict": "partly"}
+    point = {
+        "text": "Costs fell by 12%",
+        "evidence": {"file": "a.csv", "quote": "Costs fell by 12%."},
+    }
+    assert not _circular(point, claim, document="report.docx")
+    assert _circular(point, claim, document="a.csv")
+
+
 @pytest.mark.parametrize(
     ("files", "data", "status", "says"),
     [

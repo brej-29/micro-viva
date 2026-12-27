@@ -114,7 +114,7 @@ class Service:
                 f"The document is too long: {size:,} characters, and the limit is "
                 f"{self.settings.max_document_chars:,}. Upload the part you will be asked about."
             )
-        files = _distinct_names([p for f in sources for p in [read(*f)]])
+        files = _distinct_names(doc[0].file, [read(*f) for f in sources])
         if not self.store.spend(int(self.now() // 86_400), self.settings.documents_per_day):
             raise UsedUp("This server has reached its limit for today. Try again tomorrow.")
         id = secrets.token_urlsafe(16)
@@ -337,9 +337,9 @@ class Service:
         return self.store.purge(self.now() - days * 86_400) if days > 0 else 0
 
 
-def _distinct_names(files: list[list[Passage]]) -> list[list[Passage]]:
+def _distinct_names(document: str, files: list[list[Passage]]) -> list[list[Passage]]:
     """Two uploads can share a name; evidence must still say which one it means."""
-    seen: dict[str, int] = {}
+    seen: dict[str, int] = {document: 1}
     out = []
     for passages in files:
         name = passages[0].file
