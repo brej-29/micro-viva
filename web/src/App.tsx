@@ -1,11 +1,9 @@
 import { useEffect } from "react";
 import { Link, Route, Switch, useLocation } from "wouter";
-import { useAbout } from "./parts/common";
-import { ExamJoin, ExamNew, ExamResult, ExamResults } from "./pages/Exam";
+import { BriefPage } from "./pages/Brief";
 import { Home } from "./pages/Home";
-import { Prepare } from "./pages/Prepare";
-import { ReportPage } from "./pages/Report";
-import { Sitting } from "./pages/Sitting";
+import { RehearsePage } from "./pages/Rehearse";
+import { SheetPage } from "./pages/Sheet";
 
 function NotFound() {
   return (
@@ -21,43 +19,40 @@ function NotFound() {
 
 export function App() {
   const [path] = useLocation();
-  const days = useAbout().data?.retention_days;
   // Braces matter: newer browsers return a promise here, which React would take for a cleanup.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path]);
   return (
     <>
-      <header className="bar-top">
-        <div>
-          <Link className="brand" href="/">
-            micro-viva
-          </Link>
-          <nav>
-            <Link href="/exams/new">Set an exam</Link>
-          </nav>
-        </div>
+      <header className="top">
+        <Link className="brand" href="/">
+          micro-viva
+        </Link>
       </header>
       <main>
         <Switch>
           <Route path="/" component={Home} />
-          <Route path="/prepare/:id">{(p) => <Prepare key={p.id} id={p.id} />}</Route>
-          <Route path="/viva/:id">{(p) => <Sitting key={p.id} id={p.id} />}</Route>
-          <Route path="/viva/:id/report">{(p) => <ReportPage key={p.id} id={p.id} />}</Route>
-          <Route path="/exams/new" component={ExamNew} />
-          <Route path="/exams/:code">{(p) => <ExamJoin key={p.code} code={p.code} />}</Route>
-          <Route path="/exams/:code/results">{(p) => <ExamResults code={p.code} />}</Route>
-          <Route path="/exams/:code/results/:id">
-            {(p) => <ExamResult code={p.code} id={p.id} />}
+          <Route path="/d/:id">
+            {(p) => <BriefPage key={p.id} id={p.id} />}
+          </Route>
+          <Route path="/r/:id">
+            {(p) => <RehearsePage key={p.id} id={p.id} />}
+          </Route>
+          <Route path="/r/:id/sheet">
+            {(p) => <SheetPage key={p.id} id={p.id} />}
           </Route>
           <Route component={NotFound} />
         </Switch>
       </main>
       <footer className="foot">
-        <div>
-          <span>Your code is read, never run{days ? `, and deleted after ${days} days` : ""}.</span>
-          <a href="https://github.com/brej-29/micro-viva">Source and self-hosting</a>
-        </div>
+        <span>
+          Anyone with the link to a document can open it, so share links with
+          care.
+        </span>
+        <a href="https://github.com/brej-29/micro-viva">
+          Source and self-hosting
+        </a>
       </footer>
     </>
   );
