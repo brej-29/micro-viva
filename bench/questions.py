@@ -33,6 +33,7 @@ from microviva.reading import Passage, read
 
 DATA = Path(__file__).parent / "data"
 COUNT = 10
+TOO_MANY = 4
 LISTS = ("tool", "plain", "shuffled")
 
 
@@ -141,11 +142,17 @@ def _match(model: Model, title: str, asked: list[str], point: str) -> Match:
 
 
 def _raised(paper: dict, name: str) -> int:
-    return sum(any(who == name for who, _ in f["hits"]) for f in paper["found"])
+    """How many points one list raises. A point said to match more than a few questions is too
+    vague to say anything, so it counts for no list."""
+    return sum(
+        any(who == name for who, _ in f["hits"])
+        for f in paper["found"]
+        if len(f["hits"]) <= TOO_MANY
+    )
 
 
 def interval(rows: list[tuple[int, int]], draws: int = 5000) -> tuple[float, float, float]:
-    """Share matched, with a 95% interval from resampling whole papers."""
+    """A share of points, with a 95% interval from resampling whole papers."""
     rng = random.Random(1)
     shares = []
     for _ in range(draws):
@@ -157,16 +164,20 @@ def interval(rows: list[tuple[int, int]], draws: int = 5000) -> tuple[float, flo
 
 
 def report() -> None:
-    done = {k: v for k, v in load("judged.json").items() if v["found"]}
-    print(f"{len(done)} papers, {sum(len(d['found']) for d in done.values())} reviewer points")
+    done = [d for d in load("judged.json").values() if len(d["found"]) == len(d["points"]) > 0]
+    print(f"{len(done)} papers, {sum(len(d['found']) for d in done)} reviewer points")
+    raised = {name: [_raised(d, name) for d in done] for name in LISTS}
     for name in LISTS:
-        rows = [(_raised(d, name), len(d["found"])) for d in done.values()]
+        rows = [(n, len(d["found"])) for n, d in zip(raised[name], done, strict=True)]
         mean, low, high = interval(rows)
-        hit = sum(bool(a) for a, _ in rows)
+        some = sum(n > 0 for n in raised[name])
         print(
             f"{name:9} {mean:.0%} of points raised (95% interval {low:.0%} to {high:.0%}); "
-            f"at least one in {hit} of {len(rows)} papers"
+            f"at least one in {some} of {len(done)} papers"
         )
+    ahead = [t - p for t, p in zip(raised["tool"], raised["plain"], strict=True)]
+    mean, low, high = interval([(n, len(d["found"])) for n, d in zip(ahead, done, strict=True)])
+    print(f"tool minus plain {mean:+.0%} ({low:+.0%} to {high:+.0%})")
 
 
 def main() -> None:
