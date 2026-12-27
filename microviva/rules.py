@@ -47,7 +47,9 @@ def choose(questions: Sequence[Mapping[str, Any]], claims: Sequence[Mapping[str,
                 continue
             claim = claims[q["claim"]] if q["claim"] is not None else None
             score = q["hard"] + (_PRESSURE[claim["verdict"]] + claim["weight"] / 2 if claim else 1)
-            score -= 1.5 * sum(questions[c]["angle"] == q["angle"] for c in chosen)
+            same = sum(questions[c]["angle"] == q["angle"] for c in chosen)
+            # A document can leave out more than one thing, so a second question about a gap is free.
+            score -= 1.5 * (same if claim else max(0, same - 1))
             score -= 3.5 * sum(questions[c]["claim"] == q["claim"] is not None for c in chosen)
             if score > best_score:
                 best, best_score = i, score

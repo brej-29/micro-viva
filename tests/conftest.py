@@ -83,10 +83,11 @@ class FakeModel:
             ("How did you count complaints during the pilot?", "method", 3),
         ]
         return {
+            "gaps": ["No cost for training"],
             "questions": [
                 {"question": q, "angle": a, "claim": c, "why": "It matters.", "hard": 2}
                 for q, a, c in topics
-            ]
+            ],
         }
 
     def prepare(self, prompt: str) -> dict:

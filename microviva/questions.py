@@ -51,6 +51,85 @@ READERS: dict[str, tuple[str, str]] = {
     ),
 }
 
+# What each reader goes looking for, whether or not the document brings it up.
+LOOKS_FOR: dict[str, list[str]] = {
+    "manager": [
+        "the full cost, including people's time and what comes after the first year",
+        "how each important figure was worked out",
+        "other options, including doing nothing, and why they were turned down",
+        "what could go wrong, how likely it is and what happens then",
+        "who does the work, and what they stop doing",
+        "whether the dates are realistic and what they depend on",
+        "how anyone will know whether it worked, and when to stop",
+        "who is affected or will object, and whether they have been asked",
+    ],
+    "client": [
+        "exactly what they get, and what is not included",
+        "proof that it worked for someone like them",
+        "everything they would have to pay, now and later",
+        "what is needed from their own people",
+        "what happens if it is late, does not work or they want to leave",
+        "why this supplier and not another, or their own team",
+        "who will really do the work",
+        "what happens to their data and what they depend on afterwards",
+    ],
+    "investor": [
+        "how the market size was worked out",
+        "what customers do today and why they would change",
+        "paying customers, how many stay and what each one costs to win",
+        "what the growth forecast assumes",
+        "who else does this and what stops a larger company from copying it",
+        "what the money is for and how long it lasts",
+        "why this team",
+        "what would make the whole thing fail",
+    ],
+    "examiner": [
+        "who or what was studied, how many, how they were chosen and why that is enough",
+        "the reason for each choice of method, material, measure, setting and cut-off",
+        "details somebody else would need to repeat the work and that are not given",
+        "what the results were compared with, and whether that comparison is fair",
+        "how the results were analysed, how certain they are and which tests were or were not done",
+        "what else could explain the results, including bias and things that were not measured",
+        "conclusions that go further than the results",
+        "how it fits with earlier work, what is new, and the limits that are not admitted",
+    ],
+    "executives": [
+        "what decision is wanted and what happens if it is put off",
+        "the full cost and what else the money could do",
+        "the evidence behind the main figures and how sure they are",
+        "options that were rejected, and why",
+        "the worst realistic outcome and the plan for it",
+        "who is accountable",
+        "legal, safety, staff and reputation concerns",
+        "how and when they will hear whether it is working",
+    ],
+    "engineer": [
+        "how it was measured, on what data or load, and what was left out",
+        "why a simpler or existing option was not used",
+        "what happens when a part fails, is slow or gets bad input",
+        "what breaks first when use grows ten times",
+        "assumptions about data, users and other systems that are not stated",
+        "security, privacy and who can do what",
+        "how it is tested, released, watched and undone",
+        "what it costs to run and who looks after it",
+    ],
+}
+
+_ANYONE = [
+    "how each important statement and figure was arrived at",
+    "why it was done this way and not another",
+    "what is left out or only mentioned in passing",
+    "what it costs, who it affects and who is responsible",
+    "what is assumed without being said",
+    "what could be wrong, or go wrong, and what happens then",
+    "what follows from it, and by when",
+]
+
+
+def looks_for(reader: str) -> list[str]:
+    return next((LOOKS_FOR[k] for k, v in READERS.items() if v[1] == reader), _ANYONE)
+
+
 Angle = Literal[
     "evidence", "method", "assumption", "alternative", "risk", "cost", "missing", "next"
 ]
@@ -65,6 +144,10 @@ class Asked(BaseModel):
 
 
 class Questions(BaseModel):
+    gaps: list[str] = Field(
+        description="six to ten things this reader expects that the document leaves out, leaves "
+        "vague or does not justify, each naming the exact place, under 15 words"
+    )
     questions: list[Asked]
 
 
@@ -72,18 +155,23 @@ _ASK = """{text}
 
 The reader is {reader}.{note}
 
-They have read this document and will question the person responsible for it. Write the {n} \
-questions they are most likely to ask that would be hardest to answer.
+They have read this document and will question the person responsible for it. Whatever the \
+document says, this reader checks:
+{looks_for}
+
+First list the gaps: go through those checks one by one and note what this document leaves out, \
+leaves vague or does not justify. Then write the {n} questions the reader is most likely to ask \
+that would be hardest to answer. About two thirds should be about the gaps, starting with the most \
+serious, and the rest about the claims below.
 
 Each question must
-- be about something specific in this document: name the figure, decision, method or gap
+- be about something specific in this document: name the thing that was chosen, measured, claimed \
+or left out
 - be one question, short enough to say aloud, in plain words
 - need knowledge or reasoning to answer, not reading a line back
 
-Look for what is claimed without evidence, how each number was arrived at, assumptions nobody \
-stated, other explanations for the results, options that were not considered, what it costs, what \
-happens if it goes wrong, and important things the document never mentions. Use a mix of angles. \
-Do not ask two questions about the same thing.
+Do not ask two questions about the same thing, and do not question small details of a figure when \
+something larger is missing.
 
 These are its main claims, with what checking them against the person's files showed:
 {claims}"""
@@ -119,6 +207,7 @@ def write(
     got = model.ask(
         _ASK.format(
             reader=reader,
+            looks_for="\n".join(f"- {x}" for x in looks_for(reader)),
             note=f" The person adds: {material('note', note)}" if note else "",
             n=count + 5,
             claims=describe(claims),

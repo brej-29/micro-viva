@@ -98,6 +98,11 @@ The arithmetic is what catches wrong numbers. It cannot help with a reversed mea
 still get through. These papers were set aside until the checks were finished: an earlier set of 114
 claims was used to improve them.
 
+**Does it ask what real reviewers asked?** Not better than a plain prompt, so far. On 12 published papers
+with 134 points made by their real reviewers, micro-viva's ten questions raised 22% of the points. The
+same model simply asked for ten hard questions raised 28%, in questions twice as long. How questions are
+chosen has been changed since, and that has not been measured yet.
+
 **Does it tell a good answer from a bad one?** Sixteen answers to questions from the example, written for
 this test: good, vague, wrong, or just the claim again. 15 of 16 got the result they should. The
 exception was a good answer marked too low. This is a small check, not a benchmark.

@@ -1,12 +1,13 @@
 """Does it ask what real reviewers asked?
 
-For each paper, three lists of ten questions are compared with the points its real reviewers made:
+For each paper, four lists of ten questions are compared with the points its real reviewers made:
 
     tool      what micro-viva asks
     plain     the same model, given the same paper and simply asked for ten hard questions
+    short     the same, with a request to keep each question short, as micro-viva does
     shuffled  micro-viva's questions about a different paper, to show what luck looks like
 
-A language model does the matching. It gets one reviewer's point at a time and all three lists mixed
+A language model does the matching. It gets one reviewer's point at a time and all the lists mixed
 together, and is not told where any question came from.
 Ask and judge are separate steps, so a stronger model can judge than the one that asks:
 
@@ -34,7 +35,7 @@ from microviva.reading import Passage, read
 DATA = Path(__file__).parent / "data"
 COUNT = 10
 TOO_MANY = 4
-LISTS = ("tool", "plain", "shuffled")
+LISTS = ("tool", "plain", "short", "shuffled")
 
 
 class Plain(BaseModel):
@@ -65,8 +66,8 @@ def save(name: str, value: dict) -> None:
     (DATA / name).write_text(json.dumps(value, ensure_ascii=False, indent=1))
 
 
-def ask(model: Model, window: int, limit: int, parallel: int) -> None:
-    done = load("asked.json")
+def ask(model: Model, window: int, name: str, start: int, limit: int, parallel: int) -> None:
+    done = load(f"asked{name}.json")
     lock = threading.Lock()
     reader = questions.READERS["examiner"][1]
 
@@ -75,45 +76,46 @@ def ask(model: Model, window: int, limit: int, parallel: int) -> None:
         found = claims.find(model, document, reader, window)["claims"]
         checked = claims.check(model, found, [])
         tool = questions.write(model, document, checked, reader, "", window, COUNT)
-        plain = model.ask(
-            f"{material('document', claims.text_of(document, window))}\n\n"
-            f"Read this paper. Write the {COUNT} hardest questions a reviewer would ask its "
-            "authors.",
-            Plain,
-        )
+        paper = material("document", claims.text_of(document, window))
+        prompt = f"Write the {COUNT} hardest questions a reviewer would ask its authors."
+        brief = "Each must be one question, short enough to say aloud."
+        plain = model.ask(f"{paper}\n\nRead this paper. {prompt}", Plain)
+        short = model.ask(f"{paper}\n\nRead this paper. {prompt} {brief}", Plain)
         with lock:
             done[p["id"]] = {
                 "tool": [q["text"] for q in tool],
                 "plain": plain.questions[:COUNT],
+                "short": short.questions[:COUNT],
                 "model": model.name,
             }
-            save("asked.json", done)
+            save(f"asked{name}.json", done)
             print(p["id"], len(tool), len(plain.questions), flush=True)
 
-    papers = json.loads((DATA / "papers.json").read_text())[:limit]
+    papers = json.loads((DATA / "papers.json").read_text())[start : start + limit]
     with ThreadPoolExecutor(parallel) as pool:
         list(pool.map(one, [p for p in papers if p["id"] not in done]))
 
 
-def judge(model: Model) -> None:
-    """One point at a time, against all three lists mixed together, so no list can be favoured."""
-    asked, done = load("asked.json"), load("judged.json")
+def judge(model: Model, name: str) -> None:
+    """One point at a time, against all the lists mixed together, so no list can be favoured."""
+    asked, done = load(f"asked{name}.json"), load(f"judged{name}.json")
     papers = {p["id"]: p for p in json.loads((DATA / "papers.json").read_text())}
     ids = list(asked)
     for n, id in enumerate(ids):
         lists = {
             "tool": asked[id]["tool"],
             "plain": asked[id]["plain"],
+            "short": asked[id]["short"],
             "shuffled": asked[ids[(n + 1) % len(ids)]]["tool"],
         }
-        mixed = [(name, q) for name in LISTS for q in lists[name]]
+        mixed = [(who, q) for who in LISTS for q in lists[who]]
         random.Random(id).shuffle(mixed)
         paper = done.setdefault(id, {"points": _points(model, papers[id]), "found": []})
         for point in paper["points"][len(paper["found"]) :]:
             got = _match(model, papers[id]["title"], [q for _, q in mixed], point)
             hits = [mixed[i - 1] for i in got.questions if 0 < i <= len(mixed)]
             paper["found"].append({"hits": hits, "issue": got.issue, "best": got.best})
-            save("judged.json", done)
+            save(f"judged{name}.json", done)
         print(id, len(paper["points"]), {k: _raised(paper, k) for k in LISTS}, flush=True)
 
 
@@ -163,36 +165,49 @@ def interval(rows: list[tuple[int, int]], draws: int = 5000) -> tuple[float, flo
     return total, shares[int(0.025 * draws)], shares[int(0.975 * draws)]
 
 
-def report() -> None:
-    done = [d for d in load("judged.json").values() if len(d["found"]) == len(d["points"]) > 0]
+def report(name: str) -> None:
+    done = [
+        d for d in load(f"judged{name}.json").values() if len(d["found"]) == len(d["points"]) > 0
+    ]
     print(f"{len(done)} papers, {sum(len(d['found']) for d in done)} reviewer points")
-    raised = {name: [_raised(d, name) for d in done] for name in LISTS}
-    for name in LISTS:
-        rows = [(n, len(d["found"])) for n, d in zip(raised[name], done, strict=True)]
+    raised = {who: [_raised(d, who) for d in done] for who in LISTS}
+    for who in LISTS:
+        rows = [(n, len(d["found"])) for n, d in zip(raised[who], done, strict=True)]
         mean, low, high = interval(rows)
-        some = sum(n > 0 for n in raised[name])
+        some = sum(n > 0 for n in raised[who])
         print(
-            f"{name:9} {mean:.0%} of points raised (95% interval {low:.0%} to {high:.0%}); "
+            f"{who:9} {mean:.0%} of points raised (95% interval {low:.0%} to {high:.0%}); "
             f"at least one in {some} of {len(done)} papers"
         )
-    ahead = [t - p for t, p in zip(raised["tool"], raised["plain"], strict=True)]
-    mean, low, high = interval([(n, len(d["found"])) for n, d in zip(ahead, done, strict=True)])
-    print(f"tool minus plain {mean:+.0%} ({low:+.0%} to {high:+.0%})")
+    for other in ("plain", "short"):
+        ahead = [t - p for t, p in zip(raised["tool"], raised[other], strict=True)]
+        rows = [(n, len(d["found"])) for n, d in zip(ahead, done, strict=True)]
+        mean, low, high = interval(rows)
+        print(f"tool minus {other} {mean:+.0%} ({low:+.0%} to {high:+.0%})")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("step", choices=["ask", "judge", "report"])
-    ap.add_argument("--limit", type=int, default=30)
+    ap.add_argument("--set", default="", help="keeps results apart, for example -second")
+    ap.add_argument("--start", type=int, default=0, help="which paper to start from")
+    ap.add_argument("--limit", type=int, default=12)
     args = ap.parse_args()
     if args.step == "report":
-        return report()
+        return report(args.set)
     settings = Settings()
     model = Model(settings)
     if args.step == "ask":
-        ask(model, settings.model_window, args.limit, settings.model_parallel)
+        ask(
+            model,
+            settings.model_window,
+            args.set,
+            args.start,
+            args.limit,
+            settings.model_parallel,
+        )
     else:
-        judge(model)
+        judge(model, args.set)
 
 
 if __name__ == "__main__":
