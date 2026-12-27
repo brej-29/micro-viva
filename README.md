@@ -1,146 +1,108 @@
 # micro-viva
 
-**Prove you understand the code you ship.**
+**Be ready for the questions.**
 
-Point micro-viva at a repository, a pull request or a zip. It writes a short exam about that exact
-code and tells you how well you know it.
+Upload the report, proposal or deck you have to stand behind, and the files it is based on. micro-viva
+checks what your document claims against those files. Then it asks you what your manager, client,
+investor or examiner will ask, before they do.
 
-Every scored question has an answer worked out from the code itself. No language model writes the
-questions, holds the answers or gives the marks.
-
-![A question about a rate limiter. One line has been changed, and it is circled in red with the original written underneath.](docs/img/home.png)
+![A checked proposal. One claim, a 62% cut in reply time, is highlighted in pink because the pilot results show 38%.](docs/img/claims.png)
 
 ## Why
 
-Code now arrives faster than people read it. In a
-[randomised trial](https://www.anthropic.com/research/AI-assistance-coding-skills), 52 mostly junior
-engineers learned a new library. Those with an AI assistant scored 50% on a quiz about it afterwards,
-and those without scored 67%. A [smaller study](https://arxiv.org/html/2511.02922v1) of 15 students
-found no significant difference in understanding. So it depends, and it's better to check your own
-case than to assume.
+More and more documents are written with AI, or by someone else, or in a hurry. They read well. Then
+somebody asks "where does this number come from?" and the person presenting does not know.
 
-Working code is no evidence of understanding, either. When teachers ask students about programs
-the students wrote themselves,
-[many cannot explain them](https://arxiv.org/html/2306.16267v1). An oral exam finds this out, but
-one examiner can only sit so many.
+There are tools that predict questions, tools that rehearse a talk, and tools that check citations.
+Being ready takes all three at once: the hardest questions are about the claims your own files do not
+support, and a good answer has to point at the evidence.
 
-Most tools that quiz you on a change ask a language model for both the question and its answer key.
-If the model misreads the code, you are marked wrong for being right. micro-viva parses the code and
-computes the key, so marking is a comparison.
+It is private practice for the person in the hot seat. It is not a test for somebody else to catch
+them with, so there are no accounts, no scores to share and no way to watch someone else's practice.
 
-## What it asks
+## What you get
 
-| Question | Where the answer comes from |
-|---|---|
-| **One line of this function has been changed. Which one?** A flipped comparison, an off-by-one, a dropped `not`. | micro-viva made the change |
-| **This line is missing. Which of these four is yours?** The options are one edit apart. | Your source |
-| **Which of these functions calls `f`?** | The syntax tree |
-| **The name of this function is hidden. Which is it?** Comments are hidden too. | Your source |
-| **Which file defines `f`?** | The syntax tree |
-| **Which file uses this package?** | The import statements |
+1. **Your main claims, checked.** Each one is backed up, partly backed up, contradicted by your files,
+   or not in them at all, with the exact words from the file next to it.
+2. **The questions to expect**, up to ten, aimed at the weakest claims first.
+3. **Practice.** Answer by typing or by speaking. If the answer is vague, you are asked again. Then you
+   see what a good answer covers and where the proof is.
+4. **A prep sheet** to print or copy: what to fix, what to work on, and what else might come up.
 
-It reads Python, JavaScript, TypeScript, Go, Java and Rust. Your code is parsed and never run.
+It reads PDF, Word, PowerPoint, Excel, CSV, Markdown and plain text.
+
+![Practising. A question at the top, an answer below, and what a good answer would cover.](docs/img/practice.png)
 
 ## Try it
 
-In the terminal, with nothing leaving your machine:
+```bash
+git clone https://github.com/brej-29/micro-viva && cd micro-viva && docker compose up --build
+```
+
+Open [localhost:8000](http://localhost:8000). The example works straight away. For your own documents
+it needs an AI model: a free Gemini key, any OpenAI-compatible service, or a model on your own computer
+if the documents must not leave it. [docs/setup.md](docs/setup.md) covers all three, and putting it
+online.
+
+There is a command line too:
 
 ```bash
 pip install git+https://github.com/brej-29/micro-viva
 ```
 
 ```bash
-microviva quiz path/to/your/project
+microviva check report.docx --source data/ --reader client
 ```
 
-As a web app:
+With `--strict` it exits with 1 if a source contradicts a claim, so a build can catch a stale number.
 
-```bash
-git clone https://github.com/brej-29/micro-viva && cd micro-viva && docker compose up --build
-```
-
-Then open http://localhost:8000. No keys or accounts are needed. [docs/deploy.md](docs/deploy.md)
-covers putting it on the internet.
-
-## Three ways to use it
-
-**Practise.** Import your project and answer 6 to 20 questions. After each one you see the answer in
-place. Ten minutes before a demo or an interview is a good time.
-
-**Check a pull request.** Paste its link and the questions stay on the functions it touches. To make
-this a habit, put a link in your pull request template. It opens with the address filled in:
+## How it works
 
 ```
-https://your-server/?repo=https://github.com/you/project/pull/123
+document ──► main claims ──► checked against ──► questions ──► key points and ──► practice ──► prep sheet
+                             your files          as the reader  a good answer      and follow-up
 ```
 
-**Set an exam.** Share one link with a class, a team or a candidate. Each person is asked about
-their own project, or everyone about the same one. The server enforces the time limits. You get a
-private results page with every answer beside the code it was about.
+A language model reads and writes. It does not get the last word on anything that can be settled
+without it:
 
-![A report headed "Knows parts of this code", with a score of 45% and a likely range of 20% to 67%, and ticks and crosses for each part of the project.](docs/img/report.png)
-
-## What the score means
-
-The score is the share of the questions your code supports that you would probably know the answer
-to. It allows for lucky guesses and for some questions being harder than others. It always comes
-with a range, because ten answers cannot pin anyone down, and the verdict is read from the range and
-not from the score.
-
-In simulation, the 90% range held the true value 88% to 92% of the time, and of 4,000 simulated people
-who guessed every answer, none was told they know the code. [docs/measurement.md](docs/measurement.md) has the
-method, the numbers and what they do not show.
-
-## What it cannot do
-
-- **It does not stop cheating.** It does not watch anyone. Someone with the code open beside them, or
-  an AI that has read it, will do well. Time limits help a little. When the result matters, sit in the
-  same room.
-- **It has not been tested on people.** The simulation shows the arithmetic works. It does not show
-  that a high score goes with being good at maintaining the code.
-- **It measures knowing the code, not judging it.** It won't tell you whether a design is good. The
-  optional written question at the end is there for a person to read, and it is never scored.
-- **It matches calls by name.** It works from syntax without resolving types, so it leaves out any
-  function whose name is shared or too common to match safely.
-- **Small projects are refused.** A project needs at least four functions and six questions.
-
-## How it fits together
-
-```
-repository ─► ingest ─► code map ─► questions ─► viva ─► report
-              zip in     functions,   six kinds,   what to    score, range,
-              memory,    calls and    each with    ask next,  every answer
-              capped     imports      its answer   and when   beside the code
-                                                   to stop
-```
-
-| | |
+| Decision | Who makes it |
 |---|---|
-| `microviva/ingest.py` | Reads a zip, folder, repository or pull request, with limits on size and count |
-| `microviva/codemap.py` | Functions, calls and imports, from [tree-sitter](https://tree-sitter.github.io) syntax trees |
-| `microviva/mutate.py`, `questions.py` | One-line edits, and the six question kinds |
-| `microviva/measure.py`, `viva.py` | The score, the next question, and the rules of a sitting. No I/O |
-| `microviva/service.py`, `store.py`, `api.py` | Exams, SQLite storage and the HTTP API |
-| `web/` | The React app |
-| `bench/simulate.py` | The simulation behind the numbers above |
+| Is this quote really in the file? | [text.py](microviva/text.py) looks it up. What you see is cut from your file, not from the model's reply. No quote found, no credit and no accusation. |
+| Do the numbers match? | [numbers.py](microviva/numbers.py), by arithmetic: rounding, units, percentages, and figures that can be worked out from two others. |
+| Is the claim backed up? | [rules.py](microviva/rules.py), from the two answers above and the model's reading. |
+| Which questions are asked? | [rules.py](microviva/rules.py): weakest claims first, no angle or claim repeated too often. |
+| Did you make the point? | The model, but only if it can quote your own words back. |
+| Was that a good answer? | [rules.py](microviva/rules.py). Admitting that something is not known yet earns full marks when your files do not settle it. |
 
-A language model is optional. If you connect one, it comments on written answers for the examiner,
-its quotes are checked against what was actually written, and its comments are labelled as such.
+`rules.py`, `numbers.py` and `text.py` cannot import the model, the network or a clock, and
+[a test](tests/test_boundaries.py) fails if they ever do.
 
-## Working on it
+RESULTS_HERE
+
+## Limits
+
+- It checks a document against the files you give it, not against the world. If the source is wrong,
+  the claim will still come back as backed up.
+- It can miss a contradiction, and "not in your files" can mean it did not find the right passage.
+  Treat both as somewhere to look.
+- It does not read text inside images, scanned pages or charts pasted in as pictures.
+- Speaking uses the browser's own speech recognition. Firefox does not have one, and Chrome and Safari
+  may send the sound to Google or Apple. The app says so next to the button.
+- It judges what you say, not how you say it.
+
+## Development
 
 ```bash
-pip install -e ".[dev]" && pytest -n auto
-```
-
-```bash
-microviva serve
+pip install -e ".[dev]" && pytest -q && ruff check . && mypy
 ```
 
 ```bash
 cd web && npm install && npm run dev
 ```
 
-The last two run together: the web app's dev server passes API calls to the Python one. The tests
-work out every answer key a second time by a different route, and `microviva inspect --answers` prints
-every question a project would produce, which is the quickest way to judge a change to the generator.
+The web app runs on port 5173 and passes `/api` to a server started with `microviva serve`.
+
+The company, the pilot and every number in [examples/help-desk](examples/help-desk) are made up. The
+finished example in the app was prepared by hand to show every kind of result, and a test holds each of
+its quotes and verdicts to the same rules as a real run.

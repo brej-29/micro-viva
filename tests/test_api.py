@@ -129,6 +129,9 @@ def test_too_much_is_refused(settings, model):
         assert "too long" in post(200)
         assert "at most 1 files" in post(50, extra=2)
         assert "over 1 MB" in post(100_000)
+        assert "too much" in post(400_000)
+        unsized = c.post("/api/briefs", content=iter([b"x"]))
+        assert unsized.status_code == 413
 
 
 def test_a_failure_is_shown_and_can_be_tried_again(client, fake, upload):

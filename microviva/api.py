@@ -11,7 +11,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -252,7 +252,14 @@ def create_app(settings: Settings | None = None, svc: Service | None = None) -> 
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
-        response = await call_next(request)
+        # Refused before any of it is read. Browsers always say how much they are sending.
+        size = request.headers.get("content-length", "")
+        most = (settings.max_files + 1) * (settings.max_file_mb + 1) * 1024 * 1024
+        response: Response
+        if request.method == "POST" and not (size.isdigit() and int(size) <= most):
+            response = JSONResponse({"detail": "That is too much to upload at once."}, 413)
+        else:
+            response = await call_next(request)
         for k, v in HEADERS.items():
             response.headers.setdefault(k, v)
         if request.url.path.startswith("/api/"):

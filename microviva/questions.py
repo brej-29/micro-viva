@@ -257,7 +257,7 @@ def _prepare_batch(
             {
                 **q,
                 "points": points,
-                "answer": _honest(p.answer if p else "", claim, places),
+                "answer": _honest(p.answer if p else "", claim, points, places),
                 "passages": wanted[n - 1],
             }
         )
@@ -292,8 +292,15 @@ def _restates(text: str, claim: dict[str, Any] | None) -> bool:
     return similar(text, claim["text"]) > 0.75 and not compare(text, claim["text"])[0]
 
 
-def _honest(answer: str, claim: dict[str, Any] | None, places: Sequence[Passage]) -> str:
+def _honest(
+    answer: str,
+    claim: dict[str, Any] | None,
+    points: Sequence[dict[str, Any]],
+    places: Sequence[Passage],
+) -> str:
     """A suggested answer without figures that are in no file, or the shaky claim repeated."""
+    if claim and claim["verdict"] == rules.ABSENT and not any(p["evidence"] for p in points):
+        return _NO_ANSWER  # there is nothing to answer with, however confident the model sounds
     known = "\n".join(p.text for p in places)
     kept = [s for s in sentences(answer) if not compare(s, known)[0] and not _restates(s, claim)]
     return " ".join(kept) or _NO_ANSWER
