@@ -6,7 +6,8 @@ For each paper, three lists of ten questions are compared with the points its re
     plain     the same model, given the same paper and simply asked for ten hard questions
     shuffled  micro-viva's questions about a different paper, to show what luck looks like
 
-Matching is judged by a language model that sees the lists without knowing where they came from.
+A language model does the matching. It gets one reviewer's point at a time and all three lists mixed
+together, and is not told where any question came from.
 Ask and judge are separate steps, so a stronger model can judge than the one that asks:
 
     python -m bench.questions ask      # uses MODEL_URL and MODEL
@@ -44,12 +45,9 @@ class Points(BaseModel):
 
 
 class Match(BaseModel):
-    point: int
-    question: int = Field(description="the question that raises the same issue, or 0")
-
-
-class Matches(BaseModel):
-    matches: list[Match]
+    issue: str = Field(description="what the authors would have to fix or explain, under 15 words")
+    best: str = Field(description="how the closest question compares with that, under 25 words")
+    questions: list[int] = Field(description="questions that raise this very issue, often none")
 
 
 def paper_text(p: dict) -> list[Passage]:
@@ -97,53 +95,53 @@ def ask(model: Model, window: int, limit: int, parallel: int) -> None:
 
 
 def judge(model: Model) -> None:
+    """One point at a time, against all three lists mixed together, so no list can be favoured."""
     asked, done = load("asked.json"), load("judged.json")
     papers = {p["id"]: p for p in json.loads((DATA / "papers.json").read_text())}
     ids = list(asked)
     for n, id in enumerate(ids):
-        if id in done:
-            continue
-        reviews = "\n\n".join(r["text"][:5000] for r in papers[id]["reviews"])
-        points = model.ask(
-            f"{material('reviews', reviews)}\n\nThese are peer reviews of one paper. List the "
-            "separate weaknesses and questions the reviewers raise about its content: evidence, "
-            "method, assumptions, missing information, interpretation. Leave out praise, "
-            "language, formatting, references to add, and summaries. At most 12, most important "
-            "first, each understandable on its own.",
-            Points,
-        ).points[:12]
         lists = {
             "tool": asked[id]["tool"],
             "plain": asked[id]["plain"],
             "shuffled": asked[ids[(n + 1) % len(ids)]]["tool"],
         }
-        order = list(LISTS)
-        random.Random(id).shuffle(order)
-        matched = {name: _match(model, points, lists[name]) for name in order}
-        done[id] = {"points": points, "matched": matched, "judge": model.name}
-        save("judged.json", done)
-        print(id, len(points), {k: len(v) for k, v in matched.items()}, flush=True)
+        mixed = [(name, q) for name in LISTS for q in lists[name]]
+        random.Random(id).shuffle(mixed)
+        paper = done.setdefault(id, {"points": _points(model, papers[id]), "found": []})
+        for point in paper["points"][len(paper["found"]) :]:
+            got = _match(model, papers[id]["title"], [q for _, q in mixed], point)
+            hits = [mixed[i - 1] for i in got.questions if 0 < i <= len(mixed)]
+            paper["found"].append({"hits": hits, "issue": got.issue, "best": got.best})
+            save("judged.json", done)
+        print(id, len(paper["points"]), {k: _raised(paper, k) for k in LISTS}, flush=True)
 
 
-def _match(model: Model, points: list[str], asked: list[str]) -> dict[str, int]:
-    """Which of the reviewers' points one list of questions raises."""
+def _points(model: Model, paper: dict) -> list[str]:
+    reviews = "\n\n".join(r["text"][:5000] for r in paper["reviews"])
+    return model.ask(
+        f"{material('reviews', reviews)}\n\nThese are peer reviews of one paper. List the "
+        "separate weaknesses and questions the reviewers raise about its content: evidence, "
+        "method, assumptions, missing information, interpretation. Leave out praise, "
+        "language, formatting, references to add, and summaries. At most 12, most important "
+        "first, each specific enough to act on and understandable on its own.",
+        Points,
+    ).points[:12]
 
-    def numbered(items: list[str]) -> str:
-        return "\n".join(f"{i}. {t}" for i, t in enumerate(items, 1))
 
-    got = model.ask(
-        f"Points made by reviewers of a paper:\n{numbered(points)}\n\n"
-        f"Questions somebody else wrote:\n{numbered(asked)}\n\n"
-        "For each point, give the number of the question that raises the same specific issue, so "
-        "that preparing for the question would prepare the authors for the point. Sharing a "
-        "topic is not enough. Give 0 if there is none, which is common.",
-        Matches,
+def _match(model: Model, title: str, asked: list[str], point: str) -> Match:
+    listed = "\n".join(f"{i}. {t}" for i, t in enumerate(asked, 1))
+    return model.ask(
+        f"Questions about research papers:\n{listed}\n\n"
+        f'A reviewer of the paper "{title}" made this point:\n{point}\n\n'
+        "Which of the questions raise this very issue? Someone who had prepared a full answer to "
+        "the question would then already have an answer to the reviewer. A shared topic, method "
+        "or word is not enough. For most points the right answer is none.",
+        Match,
     )
-    return {
-        str(m.point): m.question
-        for m in got.matches
-        if 0 < m.point <= len(points) and 0 < m.question <= len(asked)
-    }
+
+
+def _raised(paper: dict, name: str) -> int:
+    return sum(any(who == name for who, _ in f["hits"]) for f in paper["found"])
 
 
 def interval(rows: list[tuple[int, int]], draws: int = 5000) -> tuple[float, float, float]:
@@ -159,10 +157,10 @@ def interval(rows: list[tuple[int, int]], draws: int = 5000) -> tuple[float, flo
 
 
 def report() -> None:
-    done = {k: v for k, v in load("judged.json").items() if v["points"]}
-    print(f"{len(done)} papers, {sum(len(d['points']) for d in done.values())} reviewer points")
+    done = {k: v for k, v in load("judged.json").items() if v["found"]}
+    print(f"{len(done)} papers, {sum(len(d['found']) for d in done.values())} reviewer points")
     for name in LISTS:
-        rows = [(len(d["matched"][name]), len(d["points"])) for d in done.values()]
+        rows = [(_raised(d, name), len(d["found"])) for d in done.values()]
         mean, low, high = interval(rows)
         hit = sum(bool(a) for a, _ in rows)
         print(

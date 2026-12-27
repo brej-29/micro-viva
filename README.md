@@ -78,6 +78,34 @@ without it:
 `rules.py`, `numbers.py` and `text.py` cannot import the model, the network or a clock, and
 [a test](tests/test_boundaries.py) fails if they ever do.
 
+## Does it work?
+
+Measured with a deliberately small model, Gemma 4 E4B, running on four processor cores without a
+graphics card. A stronger model should do better, but that has not been measured.
+
+**Does it notice when a claim no longer matches its source?** 79 sentences from the abstracts of 27
+published papers, checked against the body of the paper. Some had a number changed or their direction
+turned round ("higher" to "lower") by a script. The table shows how many were called into question.
+
+| | Claims | Model alone | With micro-viva's checks |
+|---|---|---|---|
+| A number was changed | 27 | 48% | **96%** |
+| The direction was turned round | 12 | 67% | 67% |
+| Checked against a different paper | 13 | 100% | 100% |
+| Nothing was changed, so this should be 0% | 27 | 11% | 11% |
+
+The arithmetic is what catches wrong numbers. It cannot help with a reversed meaning, so a third of those
+still get through. These papers were set aside until the checks were finished: an earlier set of 114
+claims was used to improve them.
+
+**Does it tell a good answer from a bad one?** Sixteen answers to questions from the example, written for
+this test: good, vague, wrong, or just the claim again. 15 of 16 got the result they should. The
+exception was a good answer marked too low. This is a small check, not a benchmark.
+
+[bench](bench) has the scripts. The papers and their reviews are open access (CC BY) and come from the
+PubMed Central Open Access Subset of the US National Library of Medicine, which has no part in this
+project.
+
 ## Limits
 
 - It checks a document against the files you give it, not against the world. If the source is wrong,
