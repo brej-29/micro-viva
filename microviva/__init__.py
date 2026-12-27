@@ -1,3 +1,3 @@
-"""micro-viva: prove you understand the code you ship."""
+"""Rehearse the questions your document will get, before you are in the room."""
 
-__version__ = "2.0.0"
+__version__ = "3.0.0"

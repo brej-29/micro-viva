@@ -5,6 +5,9 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
+
+GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 
 def _int(name: str, default: int) -> int:
@@ -12,39 +15,59 @@ def _int(name: str, default: int) -> int:
     return int(raw) if raw else default
 
 
-def _bool(name: str, default: bool = False) -> bool:
-    raw = os.getenv(name, "").strip().lower()
-    return raw in ("1", "true", "yes", "on") if raw else default
+def _text(name: str, default: str = "") -> str:
+    return os.getenv(name, "").strip() or default
 
 
 @dataclass(frozen=True)
 class Settings:
-    db_path: Path = field(default_factory=lambda: Path(os.getenv("DB_PATH", "data/microviva.db")))
-    retention_days: int = field(default_factory=lambda: _int("RETENTION_DAYS", 30))
+    db_path: Path = field(default_factory=lambda: Path(_text("DB_PATH", "data/microviva.db")))
+    retention_days: int = field(default_factory=lambda: _int("RETENTION_DAYS", 7))
 
-    # Import limits. These bound memory and CPU for a single untrusted archive.
-    max_archive_mb: int = field(default_factory=lambda: _int("MAX_ARCHIVE_MB", 30))
-    max_source_mb: int = field(default_factory=lambda: _int("MAX_SOURCE_MB", 25))
-    max_files: int = field(default_factory=lambda: _int("MAX_FILES", 1500))
-    imports_per_hour: int = field(default_factory=lambda: _int("IMPORTS_PER_HOUR", 20))
-    max_concurrent_imports: int = field(default_factory=lambda: _int("MAX_CONCURRENT_IMPORTS", 2))
+    # Any OpenAI-compatible chat endpoint. A Gemini key on its own is enough.
+    model_url: str = field(
+        default_factory=lambda: _text(
+            "MODEL_URL", GEMINI if _text("GEMINI_API_KEY") else ""
+        ).rstrip("/")
+    )
+    model_key: str = field(default_factory=lambda: _text("MODEL_KEY", _text("GEMINI_API_KEY")))
+    model: str = field(
+        default_factory=lambda: _text(
+            "MODEL", "gemini-flash-latest" if _text("GEMINI_API_KEY") else ""
+        )
+    )
+    model_timeout_s: int = field(default_factory=lambda: _int("MODEL_TIMEOUT_S", 120))
+    model_parallel: int = field(default_factory=lambda: _int("MODEL_PARALLEL", 3))
+    # Characters of document sent in one request. Four characters are about one token.
+    model_window: int = field(default_factory=lambda: _int("MODEL_WINDOW", 60_000))
 
-    # Optional. Raises GitHub's anonymous API limit, which pull request imports use.
-    github_token: str = field(default_factory=lambda: os.getenv("GITHUB_TOKEN", "").strip())
-    allow_private_repos: bool = field(default_factory=lambda: _bool("ALLOW_PRIVATE_REPOS"))
+    max_file_mb: int = field(default_factory=lambda: _int("MAX_FILE_MB", 15))
+    max_files: int = field(default_factory=lambda: _int("MAX_FILES", 10))
+    max_document_chars: int = field(default_factory=lambda: _int("MAX_DOCUMENT_CHARS", 200_000))
 
-    # Optional. Any OpenAI-compatible chat endpoint. Only ever comments on written answers.
-    llm_base_url: str = field(default_factory=lambda: os.getenv("LLM_BASE_URL", "").rstrip("/"))
-    llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", "").strip())
-    llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "").strip())
-    llm_timeout_s: int = field(default_factory=lambda: _int("LLM_TIMEOUT_S", 30))
+    # What visitors may spend. The daily figure covers everyone together.
+    documents_per_hour: int = field(default_factory=lambda: _int("DOCUMENTS_PER_HOUR", 6))
+    answers_per_hour: int = field(default_factory=lambda: _int("ANSWERS_PER_HOUR", 120))
+    documents_per_day: int = field(default_factory=lambda: _int("DOCUMENTS_PER_DAY", 200))
 
     web_dist: Path = field(
         default_factory=lambda: Path(
-            os.getenv("WEB_DIST", str(Path(__file__).resolve().parents[1] / "web" / "dist"))
+            _text("WEB_DIST", str(Path(__file__).resolve().parents[1] / "web" / "dist"))
         )
     )
 
     @property
-    def llm_enabled(self) -> bool:
-        return bool(self.llm_base_url and self.llm_model)
+    def model_ready(self) -> bool:
+        return bool(self.model_url and self.model)
+
+    @property
+    def model_host(self) -> str:
+        """Where documents are sent, to tell people before they upload one."""
+        return urlsplit(self.model_url).hostname or ""
+
+    @property
+    def model_is_local(self) -> bool:
+        host = self.model_host
+        return host in ("localhost", "127.0.0.1", "::1", "host.docker.internal") or (
+            "." not in host and bool(host)
+        )

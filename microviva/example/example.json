@@ -1,0 +1,650 @@
+{
+ "about": {
+  "title": "Help desk proposal.md",
+  "reader": "manager",
+  "reader_name": "Your manager",
+  "note": "",
+  "files": [
+   "pilot-results.csv",
+   "customer-survey.md",
+   "supplier-quote.md"
+  ]
+ },
+ "passages": [
+  [
+   {
+    "file": "proposal.md",
+    "where": "under “Proposal: automated first replies for the help desk”",
+    "text": "Proposal: automated first replies for the help desk\nPrepared for the operations director. Decision needed by 30 January."
+   },
+   {
+    "file": "proposal.md",
+    "where": "under “What we are asking for”",
+    "text": "What we are asking for\nWe want to roll out AutoReply to all four support queues from March. It will cost £42,000 a year and pay for itself within nine months."
+   },
+   {
+    "file": "proposal.md",
+    "where": "under “Why now”",
+    "text": "Why now\nCustomers wait too long for a first answer. Last quarter the average first reply took 9.4 hours, against our promise of four. Slow replies are the main reason customers leave us."
+   },
+   {
+    "file": "proposal.md",
+    "where": "under “What the pilot showed”",
+    "text": "What the pilot showed\nWe ran AutoReply on the billing queue for eight weeks. It cut the average first reply time by 62%. The share of tickets passed to a second agent fell from 18% to 11%.\nCustomers liked it. They rated automated replies as highly as replies written by our own staff.\nThe tool saved the team 58 hours a week, which is the same as one and a half full-time people. Complaints did not go up at any point during the pilot."
+   },
+   {
+    "file": "proposal.md",
+    "where": "under “What happens next”",
+    "text": "What happens next\nIf approved, we sign in February, train the team in two weeks and switch on all queues on 2 March. We expect the same improvement on every queue. No jobs will be lost: the time saved will go into helping customers with difficult problems."
+   }
+  ],
+  [
+   {
+    "file": "pilot-results.csv",
+    "where": "rows 2 to 6",
+    "text": "Week: Before pilot (8 week average); Queue: Billing; Tickets: 412; Average first reply (hours): 9.4; Passed to second agent: 18%; Agent hours saved: 0\nWeek: Week 1; Queue: Billing; Tickets: 405; Average first reply (hours): 8.9; Passed to second agent: 17%; Agent hours saved: 21\nWeek: Week 2; Queue: Billing; Tickets: 420; Average first reply (hours): 7.6; Passed to second agent: 15%; Agent hours saved: 39\nWeek: Week 3; Queue: Billing; Tickets: 398; Average first reply (hours): 6.1; Passed to second agent: 13%; Agent hours saved: 52\nWeek: Week 4; Queue: Billing; Tickets: 431; Average first reply (hours): 5.5; Passed to second agent: 12%; Agent hours saved: 61"
+   },
+   {
+    "file": "pilot-results.csv",
+    "where": "rows 7 to 11",
+    "text": "Week: Week 5; Queue: Billing; Tickets: 417; Average first reply (hours): 5.2; Passed to second agent: 11%; Agent hours saved: 68\nWeek: Week 6; Queue: Billing; Tickets: 409; Average first reply (hours): 4.7; Passed to second agent: 10%; Agent hours saved: 73\nWeek: Week 7; Queue: Billing; Tickets: 422; Average first reply (hours): 4.2; Passed to second agent: 5%; Agent hours saved: 76\nWeek: Week 8; Queue: Billing; Tickets: 415; Average first reply (hours): 4.2; Passed to second agent: 5%; Agent hours saved: 74\nWeek: Pilot average (8 weeks); Queue: Billing; Tickets: 415; Average first reply (hours): 5.8; Passed to second agent: 11%; Agent hours saved: 58"
+   },
+   {
+    "file": "customer-survey.md",
+    "where": "under “Pilot customer survey, billing queue”",
+    "text": "Pilot customer survey, billing queue\nSent to every customer whose ticket closed during the pilot. 3,317 sent, 286 returned."
+   },
+   {
+    "file": "customer-survey.md",
+    "where": "under “Scores out of 5”",
+    "text": "Scores out of 5\n- Replies written by an agent: 4.4\n- Automated replies: 3.6\n- Would contact us again: 4.1"
+   },
+   {
+    "file": "customer-survey.md",
+    "where": "under “Comments”",
+    "text": "Comments\n- The most common praise was speed. 121 people mentioned it.\n- 47 people said the automated reply did not answer their question and they had to write again.\n- 19 people asked how to reach a person straight away."
+   },
+   {
+    "file": "customer-survey.md",
+    "where": "under “Notes from the analyst”",
+    "text": "Notes from the analyst\nBilling questions are the most repetitive we get. About 70% of them match a saved answer. For the technical queue the figure is closer to 25%, so results there may be different."
+   },
+   {
+    "file": "supplier-quote.md",
+    "where": "under “AutoReply quote, reference AR-2291”",
+    "text": "AutoReply quote, reference AR-2291\nValid until 28 February.\n| Item | Price |\n| Licence, up to 40 agents, per year | £42,000 |\n| Setup and connection to the ticket system, one-off | £15,000 |\n| Training, two sessions, one-off | £6,500 |\nThe licence is a two-year minimum term. Cancelling early costs 60% of the remaining fees.\nSetup usually takes five to six weeks from the date of signature."
+   }
+  ]
+ ],
+ "result": {
+  "about": "A proposal to use AutoReply for first replies on all four support queues from March, at £42,000 a year.",
+  "claims": [
+   {
+    "text": "It will cost £42,000 a year and pay for itself within nine months.",
+    "where": "under “What we are asking for”",
+    "weight": 3,
+    "verdict": "partly",
+    "reason": "The quote confirms the £42,000 licence. It also lists £21,500 of one-off costs that the proposal leaves out, and nothing in the files shows how nine months was reached.",
+    "evidence": [
+     {
+      "file": "supplier-quote.md",
+      "where": "under “AutoReply quote, reference AR-2291”",
+      "quote": "Licence, up to 40 agents, per year | £42,000"
+     },
+     {
+      "file": "supplier-quote.md",
+      "where": "under “AutoReply quote, reference AR-2291”",
+      "quote": "Setup and connection to the ticket system, one-off | £15,000"
+     },
+     {
+      "file": "supplier-quote.md",
+      "where": "under “AutoReply quote, reference AR-2291”",
+      "quote": "Training, two sessions, one-off | £6,500"
+     }
+    ],
+    "numbers": [
+     "Not found in the source: nine"
+    ]
+   },
+   {
+    "text": "Last quarter the average first reply took 9.4 hours, against our promise of four.",
+    "where": "under “Why now”",
+    "weight": 2,
+    "verdict": "partly",
+    "reason": "9.4 hours is the average for the billing queue only. The files say nothing about the other three queues.",
+    "evidence": [
+     {
+      "file": "pilot-results.csv",
+      "where": "rows 2 to 6",
+      "quote": "Week: Before pilot (8 week average); Queue: Billing; Tickets: 412; Average first reply (hours): 9.4"
+     }
+    ],
+    "numbers": []
+   },
+   {
+    "text": "Slow replies are the main reason customers leave us.",
+    "where": "under “Why now”",
+    "weight": 2,
+    "verdict": "absent",
+    "reason": "",
+    "evidence": [],
+    "numbers": []
+   },
+   {
+    "text": "It cut the average first reply time by 62%.",
+    "where": "under “What the pilot showed”",
+    "weight": 3,
+    "verdict": "conflict",
+    "reason": "The average went from 9.4 hours to 5.8, which is a cut of 38%. Even the best week, at 4.2 hours, was a cut of 55%.",
+    "evidence": [
+     {
+      "file": "pilot-results.csv",
+      "where": "rows 2 to 6",
+      "quote": "Week: Before pilot (8 week average); Queue: Billing; Tickets: 412; Average first reply (hours): 9.4"
+     },
+     {
+      "file": "pilot-results.csv",
+      "where": "rows 7 to 11",
+      "quote": "Week: Pilot average (8 weeks); Queue: Billing; Tickets: 415; Average first reply (hours): 5.8"
+     }
+    ],
+    "numbers": []
+   },
+   {
+    "text": "The share of tickets passed to a second agent fell from 18% to 11%.",
+    "where": "under “What the pilot showed”",
+    "weight": 2,
+    "verdict": "backed",
+    "reason": "The results show 18% before the pilot and 11% on average during it.",
+    "evidence": [
+     {
+      "file": "pilot-results.csv",
+      "where": "rows 2 to 6",
+      "quote": "Passed to second agent: 18%"
+     },
+     {
+      "file": "pilot-results.csv",
+      "where": "rows 7 to 11",
+      "quote": "Passed to second agent: 11%; Agent hours saved: 58"
+     }
+    ],
+    "numbers": []
+   },
+   {
+    "text": "They rated automated replies as highly as replies written by our own staff.",
+    "where": "under “What the pilot showed”",
+    "weight": 3,
+    "verdict": "conflict",
+    "reason": "Customers scored replies from agents 4.4 out of 5 and automated ones 3.6.",
+    "evidence": [
+     {
+      "file": "customer-survey.md",
+      "where": "under “Scores out of 5”",
+      "quote": "Replies written by an agent: 4.4"
+     },
+     {
+      "file": "customer-survey.md",
+      "where": "under “Scores out of 5”",
+      "quote": "Automated replies: 3.6"
+     }
+    ],
+    "numbers": []
+   },
+   {
+    "text": "The tool saved the team 58 hours a week, which is the same as one and a half full-time people.",
+    "where": "under “What the pilot showed”",
+    "weight": 3,
+    "verdict": "backed",
+    "reason": "The pilot average is 58 hours saved a week, which is about one and a half full-time weeks.",
+    "evidence": [
+     {
+      "file": "pilot-results.csv",
+      "where": "rows 7 to 11",
+      "quote": "Agent hours saved: 58"
+     }
+    ],
+    "numbers": []
+   },
+   {
+    "text": "Complaints did not go up at any point during the pilot.",
+    "where": "under “What the pilot showed”",
+    "weight": 2,
+    "verdict": "absent",
+    "reason": "",
+    "evidence": [],
+    "numbers": []
+   },
+   {
+    "text": "If approved, we sign in February, train the team in two weeks and switch on all queues on 2 March.",
+    "where": "under “What happens next”",
+    "weight": 2,
+    "verdict": "conflict",
+    "reason": "Setup takes five to six weeks after signing, so signing in February cannot lead to a start on 2 March.",
+    "evidence": [
+     {
+      "file": "supplier-quote.md",
+      "where": "under “AutoReply quote, reference AR-2291”",
+      "quote": "Setup usually takes five to six weeks from the date of signature."
+     }
+    ],
+    "numbers": []
+   },
+   {
+    "text": "We expect the same improvement on every queue.",
+    "where": "under “What happens next”",
+    "weight": 3,
+    "verdict": "conflict",
+    "reason": "The analyst warns that the technical queue has far fewer questions a saved answer can handle.",
+    "evidence": [
+     {
+      "file": "customer-survey.md",
+      "where": "under “Notes from the analyst”",
+      "quote": "About 70% of them match a saved answer. For the technical queue the figure is closer to 25%, so results there may be different."
+     }
+    ],
+    "numbers": []
+   }
+  ],
+  "questions": [
+   {
+    "text": "Where does the 62% come from? Your own results show a smaller drop.",
+    "angle": "evidence",
+    "claim": 3,
+    "why": "If the headline figure is wrong, I will doubt the rest.",
+    "hard": 3,
+    "points": [
+     {
+      "text": "The average fell from 9.4 hours to 5.8, which is 38%, not 62%",
+      "evidence": {
+       "file": "pilot-results.csv",
+       "where": "rows 7 to 11",
+       "quote": "Average first reply (hours): 5.8"
+      }
+     },
+     {
+      "text": "The last two weeks were better, at 4.2 hours",
+      "evidence": {
+       "file": "pilot-results.csv",
+       "where": "rows 7 to 11",
+       "quote": "Average first reply (hours): 4.2"
+      }
+     }
+    ],
+    "answer": "That figure is wrong and I will correct it. The average went from 9.4 hours to 5.8 over the pilot. By the last two weeks it was down to 4.2 hours, so it was still improving.",
+    "passages": [
+     2,
+     3,
+     5,
+     6
+    ]
+   },
+   {
+    "text": "Why should I expect the same result on the technical queue as on billing?",
+    "angle": "assumption",
+    "claim": 9,
+    "why": "You tested the easiest queue and want to pay for all four.",
+    "hard": 3,
+    "points": [
+     {
+      "text": "About 70% of billing questions match a saved answer, against about 25% on the technical queue",
+      "evidence": {
+       "file": "customer-survey.md",
+       "where": "under “Notes from the analyst”",
+       "quote": "For the technical queue the figure is closer to 25%"
+      }
+     },
+     {
+      "text": "Only the billing queue has been tested",
+      "evidence": {
+       "file": "pilot-results.csv",
+       "where": "rows 2 to 6",
+       "quote": "Queue: Billing"
+      }
+     },
+     {
+      "text": "Say how you would find out before paying for all four queues",
+      "evidence": null
+     }
+    ],
+    "answer": "You should not, and the proposal should not say so. About 70% of billing questions match a saved answer, but only about 25% of technical ones do. We have only tested billing, so I would start there and run a short trial on the technical queue before switching it on.",
+    "passages": [
+     3,
+     4,
+     8,
+     10
+    ]
+   },
+   {
+    "text": "What will this really cost us in the first year?",
+    "angle": "cost",
+    "claim": 0,
+    "why": "£42,000 sounds like the licence and nothing else.",
+    "hard": 3,
+    "points": [
+     {
+      "text": "Setup is £15,000 and training is £6,500 on top of the £42,000 licence",
+      "evidence": {
+       "file": "supplier-quote.md",
+       "where": "under “AutoReply quote, reference AR-2291”",
+       "quote": "Setup and connection to the ticket system, one-off | £15,000"
+      }
+     },
+     {
+      "text": "The licence is a two-year commitment",
+      "evidence": {
+       "file": "supplier-quote.md",
+       "where": "under “AutoReply quote, reference AR-2291”",
+       "quote": "The licence is a two-year minimum term."
+      }
+     },
+     {
+      "text": "Leaving early costs 60% of what is left",
+      "evidence": {
+       "file": "supplier-quote.md",
+       "where": "under “AutoReply quote, reference AR-2291”",
+       "quote": "Cancelling early costs 60% of the remaining fees."
+      }
+     }
+    ],
+    "answer": "The first year is £63,500: the £42,000 licence, £15,000 for setup and £6,500 for training. We would also be committing to two years, and leaving early would cost 60% of the remaining fees.",
+    "passages": [
+     1,
+     4,
+     11
+    ]
+   },
+   {
+    "text": "You say customers liked it. Is that what they told you?",
+    "angle": "evidence",
+    "claim": 5,
+    "why": "I will be the one answering to unhappy customers.",
+    "hard": 2,
+    "points": [
+     {
+      "text": "Automated replies scored 3.6 out of 5 and agents scored 4.4",
+      "evidence": {
+       "file": "customer-survey.md",
+       "where": "under “Scores out of 5”",
+       "quote": "Automated replies: 3.6"
+      }
+     },
+     {
+      "text": "47 people said the reply did not help and they had to write again",
+      "evidence": {
+       "file": "customer-survey.md",
+       "where": "under “Comments”",
+       "quote": "47 people said the automated reply did not answer their question and they had to write again."
+      }
+     },
+     {
+      "text": "Only 286 of 3,317 people answered the survey",
+      "evidence": {
+       "file": "customer-survey.md",
+       "where": "under “Pilot customer survey, billing queue”",
+       "quote": "3,317 sent, 286 returned."
+      }
+     }
+    ],
+    "answer": "They liked the speed, but not the replies as much. Automated replies scored 3.6 out of 5, against 4.4 for our agents, and 47 people had to write again. Only 286 of 3,317 people answered, so I would treat both scores with care.",
+    "passages": [
+     3,
+     7,
+     8,
+     9
+    ]
+   },
+   {
+    "text": "Can this really be live on 2 March?",
+    "angle": "next",
+    "claim": 8,
+    "why": "I do not want to announce a date we will miss.",
+    "hard": 2,
+    "points": [
+     {
+      "text": "Setup takes five to six weeks from signature",
+      "evidence": {
+       "file": "supplier-quote.md",
+       "where": "under “AutoReply quote, reference AR-2291”",
+       "quote": "Setup usually takes five to six weeks from the date of signature."
+      }
+     },
+     {
+      "text": "Give a date that fits, or say what would have to change",
+      "evidence": null
+     }
+    ],
+    "answer": "No. Setup takes five to six weeks from the day we sign, so if we sign in February the earliest start is in March or April. I will confirm the date with the supplier before we announce anything.",
+    "passages": [
+     0,
+     1,
+     4,
+     11
+    ]
+   },
+   {
+    "text": "How do you know complaints did not go up?",
+    "angle": "method",
+    "claim": 7,
+    "why": "A claim like that should have a number behind it.",
+    "hard": 2,
+    "points": [
+     {
+      "text": "There is no complaints data in the files",
+      "evidence": null
+     },
+     {
+      "text": "The survey does have warnings: 19 people wanted to reach a person straight away",
+      "evidence": {
+       "file": "customer-survey.md",
+       "where": "under “Comments”",
+       "quote": "19 people asked how to reach a person straight away."
+      }
+     }
+    ],
+    "answer": "I do not have the numbers to show that yet, and I should not have written it without them. I will pull the complaints log for the pilot weeks. What I do have is the survey, where 19 people asked how to reach a person straight away.",
+    "passages": [
+     3,
+     7,
+     9
+    ]
+   },
+   {
+    "text": "How did you work out that it pays for itself in nine months?",
+    "angle": "method",
+    "claim": 0,
+    "why": "I need to repeat this sum to my own boss.",
+    "hard": 2,
+    "points": [
+     {
+      "text": "The starting point is 58 agent hours saved a week",
+      "evidence": {
+       "file": "pilot-results.csv",
+       "where": "rows 7 to 11",
+       "quote": "Agent hours saved: 58"
+      }
+     },
+     {
+      "text": "The sum needs an hourly cost, which is not in the files",
+      "evidence": null
+     }
+    ],
+    "answer": "It starts from the 58 hours a week we saved in the pilot. I need to put an hourly cost against that and include setup and training. I will send you the full sum.",
+    "passages": [
+     1,
+     3,
+     6,
+     11
+    ]
+   },
+   {
+    "text": "What else did you look at before choosing AutoReply?",
+    "angle": "alternative",
+    "claim": null,
+    "why": "There is only one option in this proposal.",
+    "hard": 2,
+    "points": [
+     {
+      "text": "Name the other options and why they lost, including doing nothing",
+      "evidence": null
+     }
+    ],
+    "answer": "",
+    "passages": [
+     1,
+     2,
+     4
+    ]
+   }
+  ]
+ },
+ "rehearsal": {
+  "turns": [
+   {
+    "question": 0,
+    "rounds": [
+     {
+      "asked": "Where does the 62% come from? Your own results show a smaller drop.",
+      "said": "It comes from the pilot data. We saw a really big improvement over the eight weeks, and the team is confident in it.",
+      "points": [
+       "missed",
+       "hinted"
+      ],
+      "mistakes": [],
+      "comment": "You repeated that it improved without saying by how much. Give the two averages.",
+      "follow_up": "What were the two averages, before and during?"
+     },
+     {
+      "asked": "What were the two averages, before and during?",
+      "said": "Before it was 9.4 hours and during the pilot it was 5.8. So that is more like 38%. I think someone compared it with the best week.",
+      "points": [
+       "covered",
+       "missed"
+      ],
+      "mistakes": [],
+      "comment": "Giving both figures and correcting yourself is exactly right. Add that the last two weeks were better, because it is true and it helps you.",
+      "follow_up": ""
+     }
+    ],
+    "points": [
+     "covered",
+     "hinted"
+    ],
+    "result": "shaky",
+    "next": "What were the two averages, before and during?"
+   },
+   {
+    "question": 1,
+    "rounds": [
+     {
+      "asked": "Why should I expect the same result on the technical queue as on billing?",
+      "said": "Honestly, we do not know yet. We only ran it on billing, and those questions are repetitive: about 70% match a saved answer. On the technical queue it is nearer 25%. I would trial it there for a month before paying to switch it on.",
+      "points": [
+       "covered",
+       "covered",
+       "covered"
+      ],
+      "mistakes": [],
+      "comment": "Clear, honest and specific. You gave the limit before you were pushed and said what you would do about it.",
+      "follow_up": ""
+     }
+    ],
+    "points": [
+     "covered",
+     "covered",
+     "covered"
+    ],
+    "result": "strong"
+   },
+   {
+    "question": 2,
+    "rounds": [
+     {
+      "asked": "What will this really cost us in the first year?",
+      "said": "It is £42,000 for the year, that is the whole cost.",
+      "points": [
+       "missed",
+       "missed",
+       "missed"
+      ],
+      "mistakes": [
+       {
+        "said": "that is the whole cost",
+        "why": "The quote also charges for setup and for training.",
+        "evidence": {
+         "file": "supplier-quote.md",
+         "where": "under “AutoReply quote, reference AR-2291”",
+         "quote": "Setup and connection to the ticket system, one-off | £15,000"
+        }
+       }
+      ],
+      "comment": "The licence is £42,000, but the quote lists more. Your reader may have seen it.",
+      "follow_up": "Is there anything to pay besides the licence?"
+     },
+     {
+      "asked": "Is there anything to pay besides the licence?",
+      "said": "There is a setup fee as well, I think it was fifteen thousand, and some training.",
+      "points": [
+       "covered",
+       "missed",
+       "missed"
+      ],
+      "mistakes": [],
+      "comment": "Better. Learn the total, £63,500, and say up front that it is a two-year commitment.",
+      "follow_up": ""
+     }
+    ],
+    "points": [
+     "covered",
+     "missed",
+     "missed"
+    ],
+    "result": "shaky",
+    "next": "Is there anything to pay besides the licence?"
+   },
+   {
+    "question": 3,
+    "rounds": [
+     {
+      "asked": "You say customers liked it. Is that what they told you?",
+      "said": "They did. They said it was much faster. The scores were 3.6 for the automated replies and 4.4 for our own agents, so there is a gap. Some people had to write in again. Only about 9% of people answered the survey, though.",
+      "points": [
+       "covered",
+       "covered",
+       "covered"
+      ],
+      "mistakes": [],
+      "comment": "You covered the good and the bad, and the low response rate too. Start with the scores next time.",
+      "follow_up": ""
+     }
+    ],
+    "points": [
+     "covered",
+     "covered",
+     "covered"
+    ],
+    "result": "strong"
+   },
+   {
+    "question": 4,
+    "rounds": [
+     {
+      "asked": "Can this really be live on 2 March?",
+      "said": "",
+      "points": [
+       "missed",
+       "missed"
+      ],
+      "mistakes": [],
+      "comment": "",
+      "follow_up": ""
+     }
+    ],
+    "points": [
+     "missed",
+     "missed"
+    ],
+    "result": "stuck"
+   }
+  ]
+ }
+}

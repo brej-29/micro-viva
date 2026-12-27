@@ -1,0 +1,11 @@
+Week,Queue,Tickets,Average first reply (hours),Passed to second agent,Agent hours saved
+Before pilot (8 week average),Billing,412,9.4,18%,0
+Week 1,Billing,405,8.9,17%,21
+Week 2,Billing,420,7.6,15%,39
+Week 3,Billing,398,6.1,13%,52
+Week 4,Billing,431,5.5,12%,61
+Week 5,Billing,417,5.2,11%,68
+Week 6,Billing,409,4.7,10%,73
+Week 7,Billing,422,4.2,5%,76
+Week 8,Billing,415,4.2,5%,74
+Pilot average (8 weeks),Billing,415,5.8,11%,58

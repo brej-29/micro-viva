@@ -11,51 +11,30 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS snapshots (
+CREATE TABLE IF NOT EXISTS briefs (
     id       TEXT PRIMARY KEY,
     created  REAL NOT NULL,
-    label    TEXT NOT NULL,
-    url      TEXT,
-    commit_sha TEXT,
-    kind     TEXT NOT NULL,              -- import | sample
-    locked   INTEGER NOT NULL DEFAULT 0, -- 1 once an exam uses it: no practising on it
-    profile  TEXT NOT NULL,
-    items    BLOB NOT NULL,
-    names    BLOB NOT NULL
+    status   TEXT NOT NULL,          -- working | ready | failed
+    stage    TEXT NOT NULL DEFAULT '',
+    example  INTEGER NOT NULL DEFAULT 0,
+    about    TEXT NOT NULL,          -- title, reader, note, files
+    passages BLOB NOT NULL,          -- [document, sources]
+    result   TEXT                    -- claims and questions, once ready
 );
-CREATE TABLE IF NOT EXISTS exams (
-    code     TEXT PRIMARY KEY,
-    created  REAL NOT NULL,
-    key_hash TEXT NOT NULL,
-    title    TEXT NOT NULL,
-    snapshot_id TEXT REFERENCES snapshots(id),
-    settings TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS vivas (
+CREATE TABLE IF NOT EXISTS rehearsals (
     id       TEXT PRIMARY KEY,
     created  REAL NOT NULL,
-    updated  REAL NOT NULL,
-    snapshot_id TEXT NOT NULL REFERENCES snapshots(id),
-    exam_code TEXT REFERENCES exams(code),
-    candidate TEXT,
+    brief_id TEXT NOT NULL REFERENCES briefs(id) ON DELETE CASCADE,
     version  INTEGER NOT NULL DEFAULT 0,
     state    TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS vivas_by_exam ON vivas(exam_code);
-CREATE INDEX IF NOT EXISTS vivas_by_snapshot ON vivas(snapshot_id);
+CREATE INDEX IF NOT EXISTS rehearsals_by_brief ON rehearsals(brief_id);
+CREATE TABLE IF NOT EXISTS usage (day INTEGER PRIMARY KEY, briefs INTEGER NOT NULL);
 """
 
 
 class Conflict(RuntimeError):
-    """Someone else saved this viva first."""
-
-
-def _pack(value: Any) -> bytes:
-    return zlib.compress(json.dumps(value, separators=(",", ":")).encode())
-
-
-def _unpack(blob: bytes) -> Any:
-    return json.loads(zlib.decompress(blob))
+    """Someone else saved this rehearsal first."""
 
 
 class Store:
@@ -71,171 +50,122 @@ class Store:
         db = sqlite3.connect(self._path, timeout=15)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA secure_delete=ON")
         try:
             with db:
                 yield db
         finally:
             db.close()
 
-    # ---------------------------------------------------------------------- snapshots
+    # ------------------------------------------------------------------------- briefs
 
-    def add_snapshot(
-        self, *, id: str, now: float, label: str, url: str | None, commit: str | None, kind: str,
-        profile: dict, items: list[dict], names: list[str],
+    def add_brief(
+        self, *, id: str, now: float, about: dict, passages: tuple[list[dict], list[dict]],
+        status: str = "working", stage: str = "", result: dict | None = None, example: bool = False,
     ) -> None:  # fmt: skip
         with self._db() as db:
             db.execute(
-                "INSERT OR IGNORE INTO snapshots "
-                "(id,created,label,url,commit_sha,kind,profile,items,names) "
-                "VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO briefs (id,created,status,stage,example,about,passages,result)"
+                " VALUES (?,?,?,?,?,?,?,?)",
                 (
-                    id,
-                    now,
-                    label,
-                    url,
-                    commit,
-                    kind,
-                    json.dumps(profile),
-                    _pack(items),
-                    _pack(names),
+                    id, now, status, stage, int(example), json.dumps(about),
+                    zlib.compress(json.dumps(passages).encode()),
+                    json.dumps(result) if result else None,
                 ),
-            )
+            )  # fmt: skip
 
-    def snapshot(self, id: str) -> dict[str, Any] | None:
-        """Everything except the large columns."""
+    def brief(self, id: str) -> dict[str, Any] | None:
+        """Everything except the text of the files."""
         with self._db() as db:
             r = db.execute(
-                "SELECT id,created,label,url,commit_sha,kind,locked,profile "
-                "FROM snapshots WHERE id=?",
-                (id,),
+                "SELECT id,created,status,stage,example,about,result FROM briefs WHERE id=?", (id,)
             ).fetchone()
-        return {**dict(r), "profile": json.loads(r["profile"])} if r else None
+        if r is None:
+            return None
+        return {
+            **dict(r),
+            "about": json.loads(r["about"]),
+            "result": json.loads(r["result"]) if r["result"] else None,
+        }
 
-    def items(self, snapshot_id: str) -> list[dict]:
+    def passages(self, id: str) -> tuple[list[dict], list[dict]]:
         with self._db() as db:
-            r = db.execute("SELECT items FROM snapshots WHERE id=?", (snapshot_id,)).fetchone()
-        return _unpack(r["items"]) if r else []
+            r = db.execute("SELECT passages FROM briefs WHERE id=?", (id,)).fetchone()
+        return tuple(json.loads(zlib.decompress(r["passages"]))) if r else ([], [])  # type: ignore[return-value]
 
-    def names(self, snapshot_id: str) -> set[str]:
-        with self._db() as db:
-            r = db.execute("SELECT names FROM snapshots WHERE id=?", (snapshot_id,)).fetchone()
-        return set(_unpack(r["names"])) if r else set()
-
-    def claim_for_exam(self, snapshot_id: str) -> bool:
-        """Reserve an import for an exam. False if anyone has already been asked about it."""
-        with self._db() as db:
-            db.execute("BEGIN IMMEDIATE")
-            used = db.execute(
-                "SELECT 1 FROM vivas WHERE snapshot_id=? LIMIT 1", (snapshot_id,)
-            ).fetchone()
-            r = db.execute(
-                "UPDATE snapshots SET locked=1 WHERE id=? AND locked=0 AND kind='import'",
-                (snapshot_id,),
-            )
-            if used or r.rowcount != 1:
-                db.rollback()
-                return False
-            return True
-
-    # -------------------------------------------------------------------------- exams
-
-    def add_exam(
-        self, *, code: str, now: float, key_hash: str, title: str, snapshot_id: str | None,
-        settings: dict,
-    ) -> None:  # fmt: skip
+    def progress(self, id: str, status: str, stage: str, result: dict | None = None) -> None:
         with self._db() as db:
             db.execute(
-                "INSERT INTO exams (code,created,key_hash,title,snapshot_id,settings) "
-                "VALUES (?,?,?,?,?,?)",
-                (code, now, key_hash, title, snapshot_id, json.dumps(settings)),
+                "UPDATE briefs SET status=?, stage=?, result=COALESCE(?, result) WHERE id=?",
+                (status, stage, json.dumps(result) if result else None, id),
             )
 
-    def exam(self, code: str) -> dict[str, Any] | None:
+    def restart(self, id: str) -> bool:
+        """Claim a failed brief for another try. False if someone else already did."""
         with self._db() as db:
-            r = db.execute("SELECT * FROM exams WHERE code=?", (code,)).fetchone()
-        return {**dict(r), "settings": json.loads(r["settings"])} if r else None
+            return bool(
+                db.execute(
+                    "UPDATE briefs SET status='working', stage='' WHERE id=? AND status='failed'",
+                    (id,),
+                ).rowcount
+            )
 
-    def delete_exam(self, code: str) -> None:
-        with self._db() as db:
-            db.execute("DELETE FROM vivas WHERE exam_code=?", (code,))
-            db.execute("DELETE FROM exams WHERE code=?", (code,))
-            _drop_unused(db, locked_only=True)
-
-    # -------------------------------------------------------------------------- vivas
-
-    def add_viva(
-        self, *, id: str, now: float, snapshot_id: str, state: dict,
-        exam_code: str | None = None, candidate: str | None = None,
-    ) -> None:  # fmt: skip
+    def fail_unfinished(self, stage: str) -> None:
         with self._db() as db:
             db.execute(
-                "INSERT INTO vivas (id,created,updated,snapshot_id,exam_code,candidate,state) "
-                "VALUES (?,?,?,?,?,?,?)",
-                (id, now, now, snapshot_id, exam_code, candidate, json.dumps(state)),
+                "UPDATE briefs SET status='failed', stage=? WHERE status='working'", (stage,)
             )
 
-    def viva(self, id: str) -> dict[str, Any] | None:
+    def delete_brief(self, id: str) -> None:
         with self._db() as db:
-            r = db.execute("SELECT * FROM vivas WHERE id=?", (id,)).fetchone()
+            db.execute("DELETE FROM briefs WHERE id=? AND example=0", (id,))
+
+    def spend(self, day: int, limit: int) -> bool:
+        """Count one document against today's limit. False once it is used up."""
+        with self._db() as db:
+            db.execute("INSERT OR IGNORE INTO usage VALUES (?,0)", (day,))
+            return bool(
+                db.execute(
+                    "UPDATE usage SET briefs=briefs+1 WHERE day=? AND briefs<?", (day, limit)
+                ).rowcount
+            )
+
+    # --------------------------------------------------------------------- rehearsals
+
+    def add_rehearsal(self, id: str, brief_id: str, now: float, state: dict) -> None:
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO rehearsals (id,created,brief_id,state) VALUES (?,?,?,?)",
+                (id, now, brief_id, json.dumps(state)),
+            )
+
+    def rehearsal(self, id: str) -> dict[str, Any] | None:
+        with self._db() as db:
+            r = db.execute("SELECT * FROM rehearsals WHERE id=?", (id,)).fetchone()
         return {**dict(r), "state": json.loads(r["state"])} if r else None
 
-    def save_viva(self, id: str, state: dict, version: int, now: float) -> None:
-        """Save only if nobody saved since `version` was read."""
-        with self._db() as db:
-            r = db.execute(
-                "UPDATE vivas SET state=?, updated=?, version=version+1 WHERE id=? AND version=?",
-                (json.dumps(state), now, id, version),
-            )
-        if r.rowcount != 1:
-            raise Conflict(id)
-
-    def vivas_in(self, code: str) -> list[dict[str, Any]]:
+    def rehearsals_of(self, brief_id: str) -> list[dict[str, Any]]:
         with self._db() as db:
             rows = db.execute(
-                "SELECT * FROM vivas WHERE exam_code=? ORDER BY created", (code,)
+                "SELECT * FROM rehearsals WHERE brief_id=? ORDER BY created", (brief_id,)
             ).fetchall()
         return [{**dict(r), "state": json.loads(r["state"])} for r in rows]
 
-    def delete_viva(self, id: str) -> None:
-        """Remove a sitting, and the imported code behind it if nothing else uses it."""
+    def save_rehearsal(self, id: str, state: dict, version: int) -> None:
+        """Save only if nobody saved since `version` was read."""
         with self._db() as db:
-            r = db.execute("SELECT snapshot_id FROM vivas WHERE id=?", (id,)).fetchone()
-            if r is None:
-                return
-            db.execute("DELETE FROM vivas WHERE id=?", (id,))
-            _drop_unused(db, only=r["snapshot_id"])
+            r = db.execute(
+                "UPDATE rehearsals SET state=?, version=version+1 WHERE id=? AND version=?",
+                (json.dumps(state), id, version),
+            )
+        if r.rowcount != 1:
+            raise Conflict("This answer was already sent. Reload the page to carry on.")
 
     # ---------------------------------------------------------------------- retention
 
     def purge(self, before: float) -> int:
-        """Delete everything older than the retention period."""
         with self._db() as db:
-            n = db.execute(
-                "DELETE FROM vivas WHERE created<? "
-                "OR exam_code IN (SELECT code FROM exams WHERE created<?)",
-                (before, before),
-            ).rowcount
-            n += db.execute("DELETE FROM exams WHERE created<?", (before,)).rowcount
-            n += _drop_unused(db, before=before)
+            n = db.execute("DELETE FROM briefs WHERE created<? AND example=0", (before,)).rowcount
+            n += db.execute("DELETE FROM rehearsals WHERE created<?", (before,)).rowcount
+            db.execute("DELETE FROM usage WHERE day<?", (int(before // 86_400),))
         return n
-
-
-def _drop_unused(
-    db: sqlite3.Connection, *, only: str | None = None, before: float | None = None,
-    locked_only: bool = False,
-) -> int:  # fmt: skip
-    sql = (
-        "DELETE FROM snapshots WHERE kind='import' "
-        "AND id NOT IN (SELECT snapshot_id FROM vivas) "
-        "AND id NOT IN (SELECT snapshot_id FROM exams WHERE snapshot_id IS NOT NULL)"
-    )
-    args: list[Any] = []
-    if only is not None:
-        sql += " AND id=?"
-        args.append(only)
-    if before is not None:
-        sql += " AND created<?"
-        args.append(before)
-    if locked_only:
-        sql += " AND locked=1"
-    return db.execute(sql, args).rowcount

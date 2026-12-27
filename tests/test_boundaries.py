@@ -1,4 +1,4 @@
-"""The promise that no model decides a mark, held by the build instead of by good intentions."""
+"""The promise that plain code makes the decisions, held by the build."""
 
 import ast
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 APP = Path(__file__).resolve().parents[1] / "microviva"
-FORBIDDEN = {"httpx", "written", "time", "datetime", "store", "api", "service", "sqlite3", "config"}
+FORBIDDEN = {"httpx", "model", "time", "datetime", "random", "store", "api", "service", "config"}
 
 
 def imports(path: Path) -> set[str]:
@@ -19,17 +19,16 @@ def imports(path: Path) -> set[str]:
     return out
 
 
-@pytest.mark.parametrize("module", ["questions.py", "mutate.py", "measure.py", "viva.py"])
-def test_questions_and_marks_cannot_reach_a_model_or_a_clock(module):
+@pytest.mark.parametrize("module", ["rules.py", "numbers.py", "text.py"])
+def test_decisions_cannot_reach_a_model_or_a_clock(module):
     assert not imports(APP / module) & FORBIDDEN
 
 
-def test_only_two_modules_use_the_network():
-    users = {p.name for p in APP.glob("*.py") if "httpx" in imports(p)}
-    assert users == {"ingest.py", "written.py"}
+def test_only_one_module_uses_the_network():
+    assert {p.name for p in APP.glob("*.py") if "httpx" in imports(p)} == {"model.py"}
 
 
-def test_imported_code_is_never_run():
+def test_nothing_from_a_file_is_run():
     for p in APP.glob("*.py"):
         for node in ast.walk(ast.parse(p.read_text())):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
