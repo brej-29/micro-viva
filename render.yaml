@@ -1,7 +1,7 @@
 # Render blueprint: https://render.com/docs/blueprint-spec
 #
-# The free plan has no disk, so results are wiped whenever the service restarts or sleeps. That is
-# fine for trying it out. To set real exams, move to a paid plan and uncomment the disk.
+# The free plan has no disk, so documents are wiped whenever the service restarts or sleeps. That is
+# fine for trying it out. To keep them for RETENTION_DAYS, use a paid plan and uncomment the disk.
 services:
   - type: web
     name: micro-viva
@@ -10,10 +10,12 @@ services:
     healthCheckPath: /api/health
     envVars:
       # Render's proxy is the only thing that can reach the service, so its word is trusted
-      # about who the visitor is. The import limit depends on it.
+      # about who the visitor is. The limits per visitor depend on it.
       - key: FORWARDED_ALLOW_IPS
         value: "*"
-      - key: GITHUB_TOKEN
+      # Render asks for this when you create the service. A free key works:
+      # https://aistudio.google.com/apikey
+      - key: GEMINI_API_KEY
         sync: false
     # disk:
     #   name: data

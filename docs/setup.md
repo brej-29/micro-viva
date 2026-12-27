@@ -1,59 +1,81 @@
-# Running micro-viva
+# Setting up micro-viva
 
-It is one container and one SQLite file. It needs no other services and no API keys. The image is
-about 270 MB, and an idle server uses about 40 MB of memory. Give it 512 MB:
-with that limit, it read three copies of a project with 325,000 lines at the same time, in 15 seconds,
-and memory was at about 250 MB whenever it was checked.
+One container, one SQLite file, and one AI model that you choose. Without a model it still runs, but
+only the built-in example works.
 
-## Docker
+## Choose a model
+
+Copy [.env.example](../.env.example) to `.env` and fill in one of these.
+
+**A Gemini key.** Get one at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and set
+`GEMINI_API_KEY`. That is all. Google may use what is sent on its free tier to improve its products, so
+use a paid key for anything confidential.
+
+**Any OpenAI-compatible service.** Set `MODEL_URL`, `MODEL` and `MODEL_KEY`.
+
+**A model on your own computer.** Your documents then never leave it. With
+[Ollama](https://ollama.com):
+
+```bash
+ollama pull gpt-oss:20b
+```
+
+```
+MODEL_URL=http://localhost:11434/v1
+MODEL=gpt-oss:20b
+MODEL_TIMEOUT_S=900
+MODEL_PARALLEL=1
+MODEL_WINDOW=40000
+```
+
+Two things to know about that. Ollama's default context is short and it cuts long prompts without
+saying so, so start it with `OLLAMA_CONTEXT_LENGTH=32768`. And if micro-viva runs in Docker, use
+`http://host.docker.internal:11434/v1`, because `localhost` would mean the container.
+
+The start page always says where documents are sent, using the address in `MODEL_URL`.
+
+## Run it with Docker
 
 ```bash
 docker compose up --build -d
 ```
 
-It listens on port 8000 and keeps its data in the `data` volume. To change a setting, copy
-[.env.example](../.env.example) to `.env`. Each one is explained there.
+It listens on port 8000 and keeps its data in the `data` volume.
 
-## Render
+## Run it on Render
 
 [render.yaml](../render.yaml) is a blueprint: in Render, choose **New**, then **Blueprint**, and pick
-your copy of this repository. The free plan is fine for a look around, but it has no disk, so results
-disappear whenever the service restarts. For real exams use a paid plan and uncomment the disk.
+your copy of this repository. It asks for the Gemini key. The free plan has no disk, so documents
+disappear whenever the service restarts or goes to sleep. Use a paid plan and uncomment the disk to
+keep them.
 
-## Anywhere else
+## Run it anywhere else
 
 Any host that runs a Dockerfile will do. It needs to:
 
 - send traffic to the port in `PORT` (8000 if unset)
 - mount storage at `/data` that user 10001 can write to
 - check `/api/health`
-- run **one** instance
-
-One instance is a real limit. The data is in one SQLite file, and the import limits are counted in
-memory. A single process answers a class sitting an exam together without trouble: the tests include
-36 people whose browsers all send every request more than once.
+- run **one** instance, because the data is in one SQLite file and the hourly limits are in memory
 
 ## Before you open it to the public
 
-**Use HTTPS.** Links are the only keys here. Whoever has a viva's link can read its report, and
-whoever has an exam's private link can read every result.
+**Use HTTPS.** Links are the only keys here: whoever has the link to a document can read it. Browsers
+also refuse the microphone on pages without HTTPS.
 
-**Tell it about your proxy.** Imports are limited per visitor. Behind a proxy, every visitor looks the
-same until you set `FORWARDED_ALLOW_IPS` to the proxy's address. Use `*` only if nothing can reach the
+**Cap the cost.** Every document and every answer calls the model. `DOCUMENTS_PER_DAY` covers all
+visitors together. Set a spending limit with your model provider as well.
+
+**Tell it about your proxy.** Behind a proxy every visitor looks the same, so they share one hourly
+limit until you set `FORWARDED_ALLOW_IPS` to the proxy's address. Use `*` only if nothing can reach the
 container except through the proxy, because anyone who can reach it directly could then pose as someone
 else.
 
-**Think before setting `GITHUB_TOKEN`.** It raises GitHub's limit for pull request imports from 60 an
-hour to 5,000. Private repositories the token can see stay hidden from visitors unless you also set
-`ALLOW_PRIVATE_REPOS`, which is only for servers your team alone can reach. A token with no permissions
-is enough for public code.
-
 ## What it keeps
 
-Imported code is read in memory and thrown away. What stays is the question pool, which contains the
-functions it asks about, along with the project's identifiers, the answers, and the names people typed.
-All of it is deleted after `RETENTION_DAYS` (30 unless you change it), or straight away with the delete
-buttons. Request paths are kept out of the server's logs, because they contain those links.
+The text of the files, the claims, the questions and the answers, for `RETENTION_DAYS` (7 unless you
+change it) or until someone presses delete. The files themselves are read in memory and not stored.
+Request paths are kept out of the server's logs, because they contain those links.
 
 To back it up:
 

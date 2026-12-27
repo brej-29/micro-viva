@@ -8,6 +8,9 @@ services:
     env_file:
       - path: .env
         required: false
+    # Lets MODEL_URL=http://host.docker.internal:11434/v1 reach a model on this computer.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
 volumes:

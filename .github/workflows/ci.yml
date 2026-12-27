@@ -46,13 +46,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t microviva .
-      - name: The container starts, serves the page and can sit a viva
+      - name: The container starts, serves the page and shows the example
         run: |
           docker run -d --name mv -p 8000:8000 microviva
           timeout 40 sh -c 'until curl -sf localhost:8000/api/health; do sleep 1; done'
           curl -sf localhost:8000/ | grep -q micro-viva
-          id=$(curl -sf localhost:8000/api/about | jq -r .sample.id)
-          curl -sf localhost:8000/api/vivas -H 'content-type: application/json' \
-            -d "{\"snapshot_id\":\"$id\",\"questions\":6}" | jq -e .id
+          curl -sf localhost:8000/api/briefs/example | jq -e '.status == "ready"'
+          curl -sf localhost:8000/api/rehearsals/example/sheet | jq -e .done
       - if: failure()
         run: docker logs mv
